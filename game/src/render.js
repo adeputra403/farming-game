@@ -2,7 +2,7 @@
 // playfield is scaled to fit the window and centred, the margin filled with the
 // backdrop colour. Warm flat colours, big canvas text for the HUD and the panels, so
 // every number stays readable when the screenshot is shrunk to 768 px.
-import { CROPS, FIELD, FONT, PALETTE, PLOTS, SEASONS, TOOLS, TOTAL_DAYS, UPGRADES, WIN_COINS } from './config.js';
+import { CROPS, FIELD, FONT, OPEN_PLOTS, PALETTE, PLOTS, SEASONS, TOOLS, TOTAL_DAYS, UPGRADES, WIN_COINS } from './config.js';
 import { isRaining } from './seasons.js';
 import { growthStage, plotRect } from './farm.js';
 
@@ -15,8 +15,8 @@ const HUD_H = 64;
 const STRIP_Y = 570;
 const SHOP = { x: 1096, y: 92, width: 168, height: 346 };
 const TOOL_SLOT = { x: 16, y: 582, size: 92, gap: 10 };
-const SEED_SLOT = { x: 470, y: 582, width: 116, height: 92, gap: 10 };
-const SELL_BUTTON = { x: 862, y: 582, width: 170, height: 92 };
+const SEED_SLOT = { x: 452, y: 582, width: 150, height: 92, gap: 12 };
+const SELL_BUTTON = { x: 940, y: 582, width: 180, height: 92 };
 
 function roundRect(context, x, y, width, height, radius) {
   context.beginPath();
@@ -74,119 +74,194 @@ export function createRenderer(canvas) {
     text('K', x, y + radius * 0.55, radius, '#7a5c00', 'center', 'bold');
   }
 
-  function drawCrop(plot, rect, simTime) {
-    const crop = CROPS[plot.crop.type];
-    const stage = growthStage(plot);
-    const cx = rect.x + rect.width / 2;
-    const cy = rect.y + rect.height / 2;
-    if (stage === 0) {
-      // Seed dots in the soil.
-      context.fillStyle = crop.colour;
-      for (let i = -1; i <= 1; i += 1) {
-        context.beginPath();
-        context.arc(cx + i * 34, cy + 8, 6, 0, Math.PI * 2);
-        context.fill();
-      }
-      context.fillStyle = crop.leaf;
-      context.fillRect(cx - 2, cy - 2, 4, 10);
-      return;
-    }
-    const sway = Math.sin(simTime * 2 + plot.index) * 3;
-    if (stage === 1) {
-      // Sprout: three small pairs of leaves.
-      for (let i = -1; i <= 1; i += 1) {
-        const px = cx + i * 34 + sway;
-        context.strokeStyle = crop.leaf;
-        context.lineWidth = 4;
-        context.beginPath();
-        context.moveTo(px, cy + 22);
-        context.lineTo(px - 8, cy + 2);
-        context.moveTo(px, cy + 22);
-        context.lineTo(px + 8, cy + 2);
-        context.stroke();
-      }
-      return;
-    }
-    // Growing or ready: a bush of leaves, taller for padi.
-    const tall = crop.id === 0;
-    const top = tall ? cy - 52 : cy - 34;
-    context.fillStyle = crop.leaf;
-    for (let i = -1; i <= 1; i += 1) {
-      const px = cx + i * 30 + sway;
-      const py = cy + 24 - Math.abs(i) * 6;
-      context.beginPath();
-      context.ellipse(px, py - (tall ? 26 : 14), tall ? 12 : 22, tall ? 42 : 24, 0, 0, Math.PI * 2);
-      context.fill();
-    }
-    if (stage === 2) {
-      // Young fruit: a few small pale fruits.
-      context.fillStyle = crop.colour;
-      context.globalAlpha = 0.75;
-      for (let i = -1; i <= 1; i += 1) {
-        context.beginPath();
-        context.arc(cx + i * 26 + sway, top + 22, 6, 0, Math.PI * 2);
-        context.fill();
-      }
-      context.globalAlpha = 1;
-      return;
-    }
-    // Ready: big ripe fruit + gold glow + sparkle.
-    const pulse = 0.5 + 0.5 * Math.sin(simTime * 4);
-    context.strokeStyle = `rgba(242, 201, 76, ${0.8 + 0.2 * pulse})`;
-    context.lineWidth = 6;
-    context.strokeRect(rect.x + 3, rect.y + 3, rect.width - 6, rect.height - 6);
+/**
+ * One crop at its growth stage. The four stages are drawn to be told apart at a
+ * glance: seed dots low in the soil, a low sprout, a half-grown plant with small
+ * pale young fruit, and a full plant with a pulsing gold frame and big ripe
+ * fruit. Kangkung is broad flat leaves with no stalk — it must never read as
+ * corn. `wilted` (Kemarau, not watered today) turns the leaves dry and pale.
+ */
+function drawCrop(plot, rect, simTime, wilted) {
+  const crop = CROPS[plot.crop.type];
+  const stage = growthStage(plot);
+  const cx = rect.x + rect.width / 2;
+  const cy = rect.y + rect.height / 2;
+  const leaf = wilted ? '#a89a55' : crop.leaf;
+  const sway = Math.sin(simTime * 2 + plot.index) * 3;
+  if (stage === 0) {
+    // Benih: tiga titik di tanah.
     context.fillStyle = crop.colour;
-    if (crop.id === 2) {
-      // Cabai: long red pods hanging down, a different silhouette from tomat.
-      for (let i = -1; i <= 1; i += 1) {
-        context.beginPath();
-        context.ellipse(cx + i * 28 + sway, top + 34, 6, 14, 0.15 * i, 0, Math.PI * 2);
-        context.fill();
-        context.beginPath();
-        context.ellipse(cx + i * 14 + sway, top + 50, 5, 12, -0.15 * i, 0, Math.PI * 2);
-        context.fill();
-      }
-    } else {
-      for (let i = -1; i <= 1; i += 1) {
-        context.beginPath();
-        context.arc(cx + i * 28 + sway, top + 26, tall ? 7 : 11, 0, Math.PI * 2);
-        context.fill();
-        context.beginPath();
-        context.arc(cx + i * 14 + sway, top + 44, tall ? 6 : 9, 0, Math.PI * 2);
-        context.fill();
-      }
-    }
-    context.fillStyle = '#fff2a8';
-    context.beginPath();
-    context.arc(cx - 40 + sway, cy - 46, 3 + pulse * 2, 0, Math.PI * 2);
-    context.fill();
-    context.beginPath();
-    context.arc(cx + 44 - sway, cy - 30, 2 + pulse * 2, 0, Math.PI * 2);
-    context.fill();
-  }
-
-  function drawPlot(plot, simTime, highlighted) {
-    const rect = plotRect(plot.index);
-    if (plot.locked) {
-      context.fillStyle = '#7d7468';
-      roundRect(context, rect.x, rect.y, rect.width, rect.height, 10);
+    for (let i = -1; i <= 1; i += 1) {
+      context.beginPath();
+      context.arc(cx + i * 34, cy + 8, 6, 0, Math.PI * 2);
       context.fill();
-      context.fillStyle = '#5d554c';
-      for (let i = 0; i < 4; i += 1) {
-        context.fillRect(rect.x + 12 + i * 38, rect.y + rect.height / 2 - 2, 26, 4);
-      }
-      context.strokeStyle = '#4a4238';
+    }
+    context.fillStyle = leaf;
+    context.fillRect(cx - 2, cy - 2, 4, 10);
+    return;
+  }
+  if (stage === 1) {
+    // Kecambah: rendah, sepasang daun kecil per tanaman — tingginya sekitar
+    // sepertiga tanaman siap panen.
+    for (let i = -1; i <= 1; i += 1) {
+      const px = cx + i * 34 + sway;
+      context.strokeStyle = leaf;
       context.lineWidth = 4;
       context.beginPath();
-      context.arc(rect.x + rect.width / 2, rect.y + 52, 14, Math.PI, 0);
+      context.moveTo(px, cy + 22);
+      context.lineTo(px - 8, cy + 6);
+      context.moveTo(px, cy + 22);
+      context.lineTo(px + 8, cy + 6);
       context.stroke();
-      context.fillStyle = '#4a4238';
-      roundRect(context, rect.x + rect.width / 2 - 18, rect.y + 52, 36, 28, 4);
+      context.fillStyle = leaf;
+      context.beginPath();
+      context.ellipse(px - 8, cy + 4, 6, 4, -0.5, 0, Math.PI * 2);
       context.fill();
-      text('TERKUNCI', rect.x + rect.width / 2, rect.y + rect.height - 18, 20, '#efe8da', 'center', 'bold');
+      context.beginPath();
+      context.ellipse(px + 8, cy + 4, 6, 4, 0.5, 0, Math.PI * 2);
+      context.fill();
+    }
+    return;
+  }
+  // Tahap 2 (tumbuh, setengah besar) dan 3 (siap panen, penuh + berkilau).
+  // Height above the soil line (cy + 24): sprout ~22, growing ~44, ready ~60.
+  const full = stage === 3;
+  const leafTop = full ? cy - 36 : cy - 20;
+  const leafRy = full ? 30 : 22;
+  const leafRx = full ? 22 : 16;
+  context.fillStyle = leaf;
+  for (let i = -1; i <= 1; i += 1) {
+    const px = cx + i * 28 + sway;
+    const py = leafTop + leafRy + Math.abs(i) * 4;
+    context.beginPath();
+    if (crop.id === 0) {
+      // Kangkung: daun lebar dan pipih, tanpa batang.
+      context.ellipse(px, py, leafRx, leafRy, 0.25 * i, 0, Math.PI * 2);
+    } else {
+      context.ellipse(px, py, leafRx, leafRy, 0, 0, Math.PI * 2);
+    }
+    context.fill();
+  }
+  if (crop.id === 0) {
+    // Daun tengah yang lebih terang supaya rumpun kangkung terbaca berdaun, bukan gumpalan.
+    context.fillStyle = wilted ? '#b8ac68' : '#7cc24f';
+    context.beginPath();
+    context.ellipse(cx + sway, full ? cy - 12 : cy + 2, full ? 12 : 9, full ? 18 : 12, 0, 0, Math.PI * 2);
+    context.fill();
+  }
+  if (stage === 2) {
+    // Buah muda: kecil dan hijau pucat — jelas belum matang di samping tanaman siap panen.
+    if (crop.id === 1) {
+      context.fillStyle = '#8fae4a';
+      for (let i = -1; i <= 1; i += 1) {
+        context.beginPath();
+        context.arc(cx + i * 24 + sway, cy - 2, 5, 0, Math.PI * 2);
+        context.fill();
+      }
+    } else if (crop.id === 2) {
+      context.fillStyle = '#7fae3f';
+      for (let i = -1; i <= 1; i += 1) {
+        context.beginPath();
+        context.ellipse(cx + i * 22 + sway, cy + 2, 4, 9, 0.15 * i, 0, Math.PI * 2);
+        context.fill();
+      }
+    }
+    return;
+  }
+  // Siap panen: bingkai emas berdenyut + buah matang besar + kilau.
+  const pulse = 0.5 + 0.5 * Math.sin(simTime * 4);
+  context.strokeStyle = `rgba(242, 201, 76, ${0.8 + 0.2 * pulse})`;
+  context.lineWidth = 6;
+  context.strokeRect(rect.x + 3, rect.y + 3, rect.width - 6, rect.height - 6);
+  context.fillStyle = crop.colour;
+  if (crop.id === 0) {
+    // Kangkung siap: kilau putih di ujung daun — panennya daun, bukan buah.
+    context.fillStyle = '#e8f5c0';
+    for (let i = -1; i <= 1; i += 1) {
+      context.beginPath();
+      context.ellipse(cx + i * 30 + sway, cy - 26, 7, 4, 0.3 * i, 0, Math.PI * 2);
+      context.fill();
+    }
+  } else if (crop.id === 2) {
+    // Cabai: polong merah panjang menggantung, siluetnya beda dari tomat.
+    for (let i = -1; i <= 1; i += 1) {
+      context.beginPath();
+      context.ellipse(cx + i * 28 + sway, cy - 14, 6, 14, 0.15 * i, 0, Math.PI * 2);
+      context.fill();
+      context.beginPath();
+      context.ellipse(cx + i * 14 + sway, cy + 2, 5, 12, -0.15 * i, 0, Math.PI * 2);
+      context.fill();
+    }
+  } else {
+    for (let i = -1; i <= 1; i += 1) {
+      context.beginPath();
+      context.arc(cx + i * 28 + sway, cy - 18, 11, 0, Math.PI * 2);
+      context.fill();
+      context.beginPath();
+      context.arc(cx + i * 14 + sway, cy + 2, 9, 0, Math.PI * 2);
+      context.fill();
+    }
+  }
+  context.fillStyle = '#fff2a8';
+  context.beginPath();
+  context.arc(cx - 40 + sway, cy - 46, 3 + pulse * 2, 0, Math.PI * 2);
+  context.fill();
+  context.beginPath();
+  context.arc(cx + 44 - sway, cy - 30, 2 + pulse * 2, 0, Math.PI * 2);
+  context.fill();
+}
+
+  /** Tilled soil colour by season: wet and dark in the rain, pale and dry in the drought. */
+  function tilledSoil(season, watered) {
+    if (watered) return PALETTE.soilWet;
+    if (season.id === 0) return '#4a2c14';
+    if (season.id === 1) return '#5a3a20';
+    if (season.id === 2) return '#7a5230';
+    return '#6b4423';
+  }
+
+  function drawPlot(plot, simTime, highlighted, season) {
+    const rect = plotRect(plot.index);
+    if (plot.locked) {
+      // Wild land, not a grey box: bushes and weeds with a small price tag —
+      // the unopened half of the field still looks alive, and the shop's
+      // "Buka Lahan" upgrade reads as the way in. Plots 6-8 open for the
+      // first land level, 9-11 for the second.
+      context.fillStyle = '#7d9b4a';
+      roundRect(context, rect.x, rect.y, rect.width, rect.height, 10);
+      context.fill();
+      context.fillStyle = '#5d7d33';
+      const tufts = [[-38, -18, 22], [30, -28, 26], [0, 18, 24], [44, 22, 18], [-46, 26, 16]];
+      for (const [dx, dy, radius] of tufts) {
+        context.beginPath();
+        context.arc(rect.x + rect.width / 2 + dx, rect.y + rect.height / 2 + dy, radius, 0, Math.PI * 2);
+        context.fill();
+      }
+      context.strokeStyle = '#4a6b2a';
+      context.lineWidth = 3;
+      for (let i = 0; i < 5; i += 1) {
+        const gx = rect.x + 24 + i * 28;
+        context.beginPath();
+        context.moveTo(gx, rect.y + rect.height - 34);
+        context.lineTo(gx - 5, rect.y + rect.height - 52);
+        context.moveTo(gx, rect.y + rect.height - 34);
+        context.lineTo(gx + 5, rect.y + rect.height - 50);
+        context.stroke();
+      }
+      // A small padlock, top centre, so the plot still reads as locked.
+      context.strokeStyle = '#3a2c14';
+      context.lineWidth = 3;
+      context.beginPath();
+      context.arc(rect.x + rect.width / 2, rect.y + 20, 7, Math.PI, 0);
+      context.stroke();
+      context.fillStyle = '#3a2c14';
+      roundRect(context, rect.x + rect.width / 2 - 10, rect.y + 20, 20, 14, 3);
+      context.fill();
+      const price = plot.index < OPEN_PLOTS + 3 ? UPGRADES[0].costs[0] : UPGRADES[0].costs[1];
+      text(`Buka ${price} koin`, rect.x + rect.width / 2, rect.y + rect.height - 12, 17, '#fff8e6', 'center', 'bold');
       return;
     }
-    context.fillStyle = plot.tilled ? (plot.watered ? PALETTE.soilWet : PALETTE.soilTilled) : '#7fae4e';
+    context.fillStyle = plot.tilled ? tilledSoil(season, plot.watered) : season.grass;
     roundRect(context, rect.x, rect.y, rect.width, rect.height, 10);
     context.fill();
     if (plot.tilled) {
@@ -199,6 +274,22 @@ export function createRenderer(canvas) {
         context.lineTo(rect.x + rect.width - 12, y);
         context.stroke();
       }
+      if (season.id === 2 && !plot.watered) {
+        // Kemarau: dry tilled soil cracks.
+        context.strokeStyle = 'rgba(60,35,10,0.55)';
+        context.lineWidth = 2;
+        const cracks = [
+          [[30, 20], [52, 48], [40, 76], [62, 104]],
+          [[110, 30], [96, 62], [116, 92]],
+          [[70, 110], [88, 128], [76, 142]],
+        ];
+        for (const crack of cracks) {
+          context.beginPath();
+          context.moveTo(rect.x + crack[0][0], rect.y + crack[0][1]);
+          for (let i = 1; i < crack.length; i += 1) context.lineTo(rect.x + crack[i][0], rect.y + crack[i][1]);
+          context.stroke();
+        }
+      }
     } else {
       context.fillStyle = 'rgba(255,255,255,0.18)';
       for (let i = 0; i < 6; i += 1) {
@@ -207,7 +298,7 @@ export function createRenderer(canvas) {
         context.fill();
       }
     }
-    if (plot.crop !== null) drawCrop(plot, rect, simTime);
+    if (plot.crop !== null) drawCrop(plot, rect, simTime, season.id === 2 && !plot.watered);
     if (plot.watered && plot.crop !== null) {
       context.fillStyle = PALETTE.water;
       context.beginPath();
@@ -226,20 +317,26 @@ export function createRenderer(canvas) {
   /** The verb label over the highlighted plot, drawn after the farmer so he never covers it. */
   function drawVerbPill(plot, label) {
     const rect = plotRect(plot.index);
-    context.font = `bold 18px ${FONT}`;
+    context.font = `bold 20px ${FONT}`;
     const labelWidth = context.measureText(label).width + 24;
     // Never cover the HUD bar: clamp the pill below it.
     const pillY = Math.max(68, rect.y - 34);
     context.fillStyle = 'rgba(58,36,16,0.92)';
     roundRect(context, rect.x + rect.width / 2 - labelWidth / 2, pillY, labelWidth, 28, 8);
     context.fill();
-    text(label, rect.x + rect.width / 2, pillY + 21, 18, '#ffe9a8', 'center', 'bold');
+    text(label, rect.x + rect.width / 2, pillY + 21, 20, '#ffe9a8', 'center', 'bold');
   }
 
+  /** Pak Seno, drawn 1.5x life size so the character reads at 768 px. The
+   * whole figure is scaled around his feet, so every pose below stays written
+   * in the old small coordinates. */
   function drawFarmer(farmer, simTime) {
     const f = farmer.state;
-    const x = f.x;
-    const y = f.y;
+    context.save();
+    context.translate(f.x, f.y);
+    context.scale(1.5, 1.5);
+    const x = 0;
+    const y = 0;
     const bob = f.moving ? Math.sin(simTime * 14) * 3 : Math.sin(simTime * 2) * 1.5;
     // Shadow.
     context.fillStyle = 'rgba(0,0,0,0.25)';
@@ -334,6 +431,7 @@ export function createRenderer(canvas) {
       context.stroke();
     }
     context.restore();
+    context.restore();
   }
 
   function drawRain(simTime) {
@@ -358,15 +456,15 @@ export function createRenderer(canvas) {
     context.fillStyle = PALETTE.panelDark;
     context.fillRect(0, HUD_H - 4, FIELD.width, 4);
     text('KEBUN MUSIM', 16, 28, 24, PALETTE.text, 'left', 'bold');
-    text('Pak Seno', 16, 52, 15, PALETTE.muted, 'left');
+    text('Pak Seno', 16, 52, 18, PALETTE.muted, 'left');
     coinIcon(210, 32, 15);
     text(`${s.coins}`, 232, 41, 30, PALETTE.text, 'left', 'bold');
-    text('koin', 232 + context.measureText(`${s.coins}`).width + 34, 40, 16, PALETTE.muted, 'left');
+    text('koin', 232 + context.measureText(`${s.coins}`).width + 34, 40, 18, PALETTE.muted, 'left');
     // Centre: day + season + weather.
     const seasonIndex = Math.floor((s.day - 1) / 3);
     const season = SEASONS[seasonIndex];
     text(`Hari ${s.day}/${TOTAL_DAYS}`, 560, 30, 26, PALETTE.text, 'center', 'bold');
-    text(`Musim ${seasonIndex + 1}/4 · ${season.name}`, 560, 54, 17, PALETTE.muted, 'center');
+    text(`Musim ${seasonIndex + 1}/4 · ${season.name}`, 560, 54, 20, PALETTE.muted, 'center');
     if (isRaining(s.day)) {
       context.fillStyle = PALETTE.water;
       for (let i = 0; i < 3; i += 1) {
@@ -374,7 +472,7 @@ export function createRenderer(canvas) {
         context.arc(700 + i * 14, 26, 4, 0, Math.PI * 2);
         context.fill();
       }
-      text('Hujan', 748, 32, 16, PALETTE.water, 'left', 'bold');
+      text('Hujan', 748, 32, 18, PALETTE.water, 'left', 'bold');
     }
     // Day progress sun dial.
     const progress = Math.min(1, s.dayTime / dayLength);
@@ -387,19 +485,20 @@ export function createRenderer(canvas) {
     context.beginPath();
     context.arc(830 - 16 + 32 * progress, 32 - Math.sin(progress * Math.PI) * 14, 7, 0, Math.PI * 2);
     context.fill();
-    // Right: target progress + harvest count.
+    // Right: target progress + harvest count. The bar sits high and the
+    // harvest count low, with clear air between them — they used to crowd.
     const totalHarvest = s.harvest[0] + s.harvest[1] + s.harvest[2];
-    text(`Target ${WIN_COINS} koin`, 1256, 26, 20, PALETTE.text, 'right', 'bold');
+    text(`Target ${WIN_COINS} koin`, 1256, 24, 20, PALETTE.text, 'right', 'bold');
     context.fillStyle = '#d8c49a';
-    roundRect(context, 1052, 36, 204, 12, 6);
+    roundRect(context, 1052, 30, 204, 11, 6);
     context.fill();
     context.fillStyle = PALETTE.gold;
     const fillWidth = Math.min(1, s.coins / WIN_COINS) * 204;
     if (fillWidth > 0) {
-      roundRect(context, 1052, 36, fillWidth, 12, 6);
+      roundRect(context, 1052, 30, fillWidth, 11, 6);
       context.fill();
     }
-    text(`Panen: ${totalHarvest}`, 1256, 56, 15, PALETTE.muted, 'right');
+    text(`Panen: ${totalHarvest}`, 1256, 59, 16, PALETTE.text, 'right');
     if (muted) text('Suara: mati (M)', 980, 62, 14, PALETTE.muted, 'right');
   }
 
@@ -422,8 +521,8 @@ export function createRenderer(canvas) {
       context.strokeStyle = owned ? PALETTE.green : '#c9a86a';
       context.lineWidth = 2;
       context.stroke();
-      text(upgrade.name, SHOP.x + 18, y + 24, 18, PALETTE.text, 'left', 'bold');
-      text(upgrade.desc, SHOP.x + 18, y + 46, 14, PALETTE.muted, 'left');
+      text(upgrade.name, SHOP.x + 18, y + 24, 20, PALETTE.text, 'left', 'bold');
+      text(upgrade.desc, SHOP.x + 18, y + 46, 16, PALETTE.muted, 'left');
       if (owned) {
         text('✓ DIBELI', SHOP.x + 18, y + 74, 16, PALETTE.green, 'left', 'bold');
         for (let i = 0; i < upgrade.maxLevel; i += 1) {
@@ -435,7 +534,7 @@ export function createRenderer(canvas) {
       } else {
         coinIcon(SHOP.x + 26, y + 68, 9);
         text(`${cost}`, SHOP.x + 42, y + 74, 18, s.coins >= cost ? PALETTE.text : PALETTE.red, 'left', 'bold');
-        text(`klik beli`, SHOP.x + SHOP.width - 18, y + 74, 13, PALETTE.muted, 'right');
+        text(`klik beli`, SHOP.x + SHOP.width - 18, y + 74, 15, PALETTE.muted, 'right');
       }
       y += 100;
     }
@@ -459,9 +558,9 @@ export function createRenderer(canvas) {
       context.strokeStyle = selected ? PALETTE.gold : '#c9a86a';
       context.lineWidth = selected ? 4 : 2;
       context.stroke();
-      text(tool.name, x + TOOL_SLOT.size / 2, y + 30, 19, PALETTE.text, 'center', 'bold');
-      text(`tombol ${tool.key}`, x + TOOL_SLOT.size / 2, y + 54, 14, PALETTE.muted, 'center');
-      text(tool.verb, x + TOOL_SLOT.size / 2, y + 78, 15, selected ? '#8a6a00' : PALETTE.muted, 'center');
+      text(tool.name, x + TOOL_SLOT.size / 2, y + 30, 20, PALETTE.text, 'center', 'bold');
+      text(`tombol ${tool.key}`, x + TOOL_SLOT.size / 2, y + 54, 16, PALETTE.muted, 'center');
+      text(tool.verb, x + TOOL_SLOT.size / 2, y + 78, 16, selected ? '#8a6a00' : PALETTE.muted, 'center');
     }
     // Seeds.
     for (let id = 0; id < CROPS.length; id += 1) {
@@ -480,17 +579,18 @@ export function createRenderer(canvas) {
       context.beginPath();
       context.arc(x + 16, y + 22, 8, 0, Math.PI * 2);
       context.fill();
-      text(crop.name, x + 30, y + 28, 17, locked ? PALETTE.muted : PALETTE.text, 'left', 'bold');
-      text(`Benih ×${s.seeds[id]}`, x + 16, y + 56, 16, PALETTE.text, 'left');
-      if (locked) text('TERKUNCI', x + SEED_SLOT.width / 2, y + 78, 13, PALETTE.red, 'center', 'bold');
-      else text(`Panen ×${s.harvest[id]}`, x + 16, y + 78, 16, PALETTE.text, 'left');
-      // Buy-one-seed button.
+      text(crop.name, x + 30, y + 28, 18, locked ? PALETTE.muted : PALETTE.text, 'left', 'bold');
+      text(`Benih ×${s.seeds[id]}`, x + 14, y + 56, 17, PALETTE.text, 'left');
+      if (locked) text('TERKUNCI', x + SEED_SLOT.width / 2, y + 80, 15, PALETTE.red, 'center', 'bold');
+      else text(`Panen ×${s.harvest[id]}`, x + 14, y + 80, 17, PALETTE.text, 'left');
+      // Buy-one-seed button, with its price tucked inside the card below it —
+      // the price used to crowd the button's edge.
       context.fillStyle = s.coins >= crop.seedCost && !locked ? PALETTE.green : '#b8ab90';
       context.beginPath();
       context.arc(x + SEED_SLOT.width - 18, y + 22, 13, 0, Math.PI * 2);
       context.fill();
       text('+', x + SEED_SLOT.width - 18, y + 27, 18, '#fff', 'center', 'bold');
-      text(`${crop.seedCost} koin`, x + SEED_SLOT.width - 18, y + 44, 12, PALETTE.muted, 'center');
+      text(`${crop.seedCost} koin`, x + SEED_SLOT.width - 10, y + 50, 15, PALETTE.muted, 'right');
     }
     // Sell button.
     const totalHarvest = s.harvest[0] + s.harvest[1] + s.harvest[2];
@@ -499,19 +599,19 @@ export function createRenderer(canvas) {
     roundRect(context, SELL_BUTTON.x, SELL_BUTTON.y, SELL_BUTTON.width, SELL_BUTTON.height, 10);
     context.fill();
     text('JUAL PANEN (J)', SELL_BUTTON.x + SELL_BUTTON.width / 2, SELL_BUTTON.y + 34, 20, '#fff', 'center', 'bold');
-    text(totalHarvest > 0 ? `${totalHarvest} panen = ${totalValue} koin` : 'Belum ada panen', SELL_BUTTON.x + SELL_BUTTON.width / 2, SELL_BUTTON.y + 62, 15, '#fff', 'center');
-    text('WASD/←→↑↓ gerak · Spasi pakai alat · T tidur · J jual · M suara', FIELD.width / 2, 706, 16, PALETTE.muted, 'center');
+    text(totalHarvest > 0 ? `${totalHarvest} panen = ${totalValue} koin` : 'Belum ada panen', SELL_BUTTON.x + SELL_BUTTON.width / 2, SELL_BUTTON.y + 62, 16, '#fff', 'center');
+    text('WASD/←→↑↓ gerak · Spasi pakai alat · T tidur · J jual · M suara', FIELD.width / 2, 706, 17, PALETTE.muted, 'center');
   }
 
   function drawMessage(farm) {
     const s = farm.state;
     if (s.messageTime <= 0 || s.message === '') return;
-    context.font = `16px ${FONT}`;
+    context.font = `18px ${FONT}`;
     const width = context.measureText(s.message).width + 32;
     context.fillStyle = 'rgba(58,36,16,0.92)';
     roundRect(context, FIELD.width / 2 - width / 2, 446, width, 32, 10);
     context.fill();
-    text(s.message, FIELD.width / 2, 468, 16, '#ffe9a8', 'center');
+    text(s.message, FIELD.width / 2, 468, 18, '#ffe9a8', 'center');
   }
 
   /** What the verb label over the highlighted plot says: the truthful action, so the
@@ -533,14 +633,123 @@ export function createRenderer(canvas) {
     return farm.isReady(plot) ? `Panen ${crop.name}` : `${crop.name} belum siap`;
   }
 
+  /** Drifting leaves, deterministic from the index and the simulation clock,
+   * so the same staged scene always sheds the same leaves. */
+  function drawLeaves(simTime, colour) {
+    context.fillStyle = colour;
+    for (let i = 0; i < 24; i += 1) {
+      const lx = (((i * 173.3 + simTime * 24) % (FIELD.width + 40)) + FIELD.width + 40) % (FIELD.width + 40) - 20;
+      const ly = (((i * 89.7 + simTime * 46) % (STRIP_Y - HUD_H - 24)) + STRIP_Y - HUD_H - 24) % (STRIP_Y - HUD_H - 24) + HUD_H + 24;
+      context.save();
+      context.translate(lx, ly);
+      context.rotate(Math.sin(simTime * 2 + i) * 0.6);
+      context.beginPath();
+      context.ellipse(0, 0, 7, 4, 0, 0, Math.PI * 2);
+      context.fill();
+      context.restore();
+    }
+  }
+
+  /** A small sky marker in the sky band: a cloud when it rains, the sun when it is dry. */
+  function drawSkyMark(season) {
+    const y = HUD_H + 12;
+    if (season.id === 0) {
+      context.fillStyle = 'rgba(255,255,255,0.85)';
+      for (const [dx, dy, radius] of [[-14, 2, 8], [0, -3, 10], [14, 2, 8]]) {
+        context.beginPath();
+        context.arc(150 + dx, y + dy, radius, 0, Math.PI * 2);
+        context.fill();
+      }
+      return;
+    }
+    if (season.id === 1) {
+      context.fillStyle = 'rgba(255,255,255,0.85)';
+      for (const [dx, dy, radius] of [[-12, 2, 7], [0, -2, 9], [12, 2, 7]]) {
+        context.beginPath();
+        context.arc(150 + dx, y + dy, radius, 0, Math.PI * 2);
+        context.fill();
+      }
+      return;
+    }
+    // Kemarau: high gold sun; Tuai: low orange sun setting.
+    context.fillStyle = season.id === 2 ? '#ffdf6b' : '#e86a3c';
+    context.beginPath();
+    context.arc(1190, season.id === 2 ? y : y + 4, season.id === 2 ? 11 : 13, 0, Math.PI * 2);
+    context.fill();
+    if (season.id === 2) {
+      context.strokeStyle = '#ffdf6b';
+      context.lineWidth = 2;
+      for (let i = 0; i < 8; i += 1) {
+        const angle = (i / 8) * Math.PI * 2;
+        context.beginPath();
+        context.moveTo(1190 + Math.cos(angle) * 15, y + Math.sin(angle) * 15);
+        context.lineTo(1190 + Math.cos(angle) * 19, y + Math.sin(angle) * 19);
+        context.stroke();
+      }
+    }
+  }
+
+  /** The path below the field is a lived-in farmyard: a wooden fence, a stone
+   * well with a roof, and a banana tree — no more empty brown band. */
+  function drawFarmyard() {
+    context.fillStyle = PALETTE.fence;
+    context.fillRect(0, 546, FIELD.width, 5);
+    context.fillRect(0, 558, FIELD.width, 5);
+    for (let x = 20; x < FIELD.width; x += 90) {
+      context.fillRect(x, 540, 8, 26);
+    }
+    // Sumur batu beratap, kiri jalan.
+    context.fillStyle = '#8a8f96';
+    context.beginPath();
+    context.ellipse(92, 528, 34, 13, 0, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = '#3f6d8a';
+    context.beginPath();
+    context.ellipse(92, 526, 24, 8, 0, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = '#7a5230';
+    context.fillRect(62, 492, 6, 36);
+    context.fillRect(116, 492, 6, 36);
+    context.fillStyle = '#b8452f';
+    context.beginPath();
+    context.moveTo(52, 494);
+    context.lineTo(92, 470);
+    context.lineTo(132, 494);
+    context.closePath();
+    context.fill();
+    // Pohon pisang, kanan jalan.
+    context.strokeStyle = '#7a5230';
+    context.lineWidth = 10;
+    context.beginPath();
+    context.moveTo(1190, 560);
+    context.quadraticCurveTo(1180, 520, 1192, 492);
+    context.stroke();
+    context.fillStyle = '#4e9a3d';
+    for (let i = 0; i < 5; i += 1) {
+      const angle = -Math.PI * (0.15 + i * 0.175);
+      context.beginPath();
+      context.ellipse(1192 + Math.cos(angle) * 34, 492 + Math.sin(angle) * 22, 30, 10, angle, 0, Math.PI * 2);
+      context.fill();
+    }
+    context.fillStyle = '#e8c84a';
+    context.beginPath();
+    context.arc(1200, 502, 5, 0, Math.PI * 2);
+    context.fill();
+    context.beginPath();
+    context.arc(1208, 510, 5, 0, Math.PI * 2);
+    context.fill();
+  }
+
   function drawField(farm, farmer, simTime, highlightPlot) {
     const season = SEASONS[Math.floor((farm.state.day - 1) / 3)];
+    // The season paints the whole field: its sky in the band above the plots,
+    // its grass under them, its path below them.
     context.fillStyle = season.sky;
     context.fillRect(0, HUD_H, FIELD.width, STRIP_Y - HUD_H);
-    // Grass + path.
-    context.fillStyle = PALETTE.grass;
-    context.fillRect(0, HUD_H, FIELD.width, STRIP_Y - HUD_H);
-    context.fillStyle = PALETTE.path;
+    drawSkyMark(season);
+    context.fillStyle = season.grass;
+    context.fillRect(0, HUD_H + 24, FIELD.width, STRIP_Y - HUD_H - 24);
+    context.fillStyle = season.path;
     context.fillRect(0, 448, FIELD.width, STRIP_Y - 448);
     context.fillStyle = '#b98d55';
     for (let i = 0; i < 12; i += 1) {
@@ -548,10 +757,12 @@ export function createRenderer(canvas) {
       context.arc(60 + i * 108, 500 + (i % 2) * 26, 5, 0, Math.PI * 2);
       context.fill();
     }
+    drawFarmyard();
     for (const plot of farm.state.plots) {
-      drawPlot(plot, simTime, plot.index === highlightPlot);
+      drawPlot(plot, simTime, plot.index === highlightPlot, season);
     }
     if (isRaining(farm.state.day)) drawRain(simTime);
+    if (season.leaves !== null) drawLeaves(simTime, season.leaves);
     drawFarmer(farmer, simTime);
     if (highlightPlot >= 0) {
       drawVerbPill(farm.state.plots[highlightPlot], verbLabelFor(farm, farmer, farm.state.plots[highlightPlot]));
@@ -594,7 +805,7 @@ export function createRenderer(canvas) {
       drawPanel('KEBUN MUSIM', [
         'Pak Seno mewarisi kebun sayur sempit — panen cukup sayur',
         'sebelum 4 musim berganti untuk membayar sewa lahan.',
-        '3 tanaman · 12 petak · 4 musim · target 600 koin',
+        `3 tanaman · 12 petak · 4 musim · target ${WIN_COINS} koin`,
         `Rekor: ${best} koin`,
       ], 'Tekan Spasi atau klik untuk mulai');
     } else if (screen === SCREEN_PAUSED) {

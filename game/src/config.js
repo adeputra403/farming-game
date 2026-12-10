@@ -16,21 +16,26 @@ export const DAYS_PER_SEASON = 3;
 
 /** Coins the player starts with, and the coins needed to win at the end of day 12. */
 export const START_COINS = 40;
-export const WIN_COINS = 600;
+export const WIN_COINS = 900;
 
 /** The field: 6 columns x 2 rows of plots. The first 6 are open; the rest are unlocked by upgrade. */
 export const PLOTS = { cols: 6, rows: 2, x: 40, y: 92, width: 160, height: 148, gapX: 16, gapY: 50 };
 export const OPEN_PLOTS = 6;
 
-/** The farmer: Pak Seno, walking between the plots. */
-export const FARMER = { width: 46, height: 64, speed: 270, startX: 560, startY: 470 };
+/** The farmer: Pak Seno, walking between the plots (drawn 1.5x life size). */
+export const FARMER = { width: 69, height: 96, speed: 270, startX: 560, startY: 470 };
 
 /** How close the farmer must be to a plot to work it. */
 export const REACH = 210;
 
-/** Growth stages: 0 seed dots, 1 sprout, 2 growing, 3 ready to harvest. */
-export const STAGE_SPROUT = 0.34;
-export const STAGE_GROWING = 0.67;
+/**
+ * Growth stages: 0 seed dots, 1 sprout, 2 growing, 3 ready to harvest. The
+ * thresholds are low on purpose: a crop must actually pass through the
+ * half-grown stage in real play (a watered tomat is at 1/3 after one day,
+ * 2/3 after two), so every stage is visible in the screenshots.
+ */
+export const STAGE_SPROUT = 0.25;
+export const STAGE_GROWING = 0.5;
 
 /** Tools: 0 hoe, 1 seed, 2 water, 3 sickle. */
 export const TOOL_HOE = 0;
@@ -49,23 +54,27 @@ export const TOOLS = [
  * neutral season; a matching season doubles daily growth, a dry day halves it.
  */
 export const CROPS = [
-  { id: 0, name: 'Padi', seedCost: 5, sellPrice: 25, growDays: 2, season: 0, colour: '#e8c84a', leaf: '#7fae3f', desc: 'Cepat panen, suka Hujan' },
+  { id: 0, name: 'Kangkung', seedCost: 5, sellPrice: 25, growDays: 2, season: 0, colour: '#6db33f', leaf: '#4da33f', desc: 'Sayur daun, suka Hujan' },
   { id: 1, name: 'Tomat', seedCost: 8, sellPrice: 45, growDays: 3, season: 1, colour: '#e0492f', leaf: '#4e9a3d', desc: 'Buah merah, suka Pancaroba' },
   { id: 2, name: 'Cabai', seedCost: 12, sellPrice: 80, growDays: 4, season: 2, colour: '#c62f1d', leaf: '#3f8f3a', desc: 'Paling mahal, suka Kemarau' },
 ];
 
-/** The four seasons of one farm year, in order. season 3 (Panen) matches no crop. */
+/**
+ * The four seasons of one farm year, in order. season 3 (Tuai) matches no crop.
+ * Each season paints the field differently — sky, grass and path colours plus
+ * its own particles — so two days in different seasons never look alike.
+ */
 export const SEASONS = [
-  { id: 0, name: 'Hujan', rain: true, sky: '#a8c8e0', desc: 'Hujan menyiram semua petak' },
-  { id: 1, name: 'Pancaroba', rain: false, sky: '#f2d8a0', desc: 'Cuaca berubah-ubah' },
-  { id: 2, name: 'Kemarau', rain: false, sky: '#f7c873', desc: 'Panas terik, siram tiap hari' },
-  { id: 3, name: 'Panen', rain: false, sky: '#f0b45a', desc: 'Musim panen raya' },
+  { id: 0, name: 'Hujan', rain: true, sky: '#8fb4d4', grass: '#6da34a', path: '#a8854f', leaves: null, desc: 'Hujan menyiram semua petak' },
+  { id: 1, name: 'Pancaroba', rain: false, sky: '#f2d8a0', grass: '#a9bd55', path: '#c9a06a', leaves: '#d8a83c', desc: 'Cuaca berubah-ubah' },
+  { id: 2, name: 'Kemarau', rain: false, sky: '#f2a95c', grass: '#c9b25e', path: '#d8b078', leaves: null, desc: 'Panas terik, siram tiap hari' },
+  { id: 3, name: 'Tuai', rain: false, sky: '#e8907c', grass: '#b98d4e', path: '#c99a5e', leaves: '#e8b23c', desc: 'Musim panen raya' },
 ];
 
 /** Upgrades. land has two levels (6 -> 9 -> 12 plots); the others are one-off. */
 export const UPGRADES = [
   { id: 'land', name: 'Buka Lahan', desc: '+3 petak baru', costs: [60, 140], maxLevel: 2 },
-  { id: 'hoe', name: 'Cangkul Baja', desc: 'Kerja 2x lebih cepat', costs: [80], maxLevel: 1 },
+  { id: 'hoe', name: 'Cangkul Baja', desc: 'Kerja 2x cepat', costs: [80], maxLevel: 1 },
   { id: 'chili', name: 'Benih Cabai', desc: 'Buka benih Cabai', costs: [50], maxLevel: 1 },
 ];
 

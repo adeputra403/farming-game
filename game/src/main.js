@@ -2,10 +2,10 @@
 // steps (several in a slow frame, none in a fast one), and the renderer paints what is
 // there. The game moves between four screens: title, play, paused and game over.
 //
-// ?seed=N fixes the game. ?shot=cover|progress|title|harvest (with &seed=N) stages
+// ?seed=N fixes the game. ?shot=cover|progress|drought|harvest (with &seed=N) stages
 // that scene instead of running the loop, paints it twice and sets window.__shotReady
 // for a screenshot.
-import { BEST_KEY, CROPS, DAY_SECONDS, REACH, STEP, TOOLS, UPGRADES } from './config.js';
+import { BEST_KEY, CROPS, DAY_SECONDS, REACH, STEP, TOOLS, UPGRADES, WIN_COINS } from './config.js';
 import { createRandom } from './random.js';
 import { createFarm, EVENT_DAY, EVENT_ERROR, EVENT_HARVEST, EVENT_OVER, EVENT_PLANT, EVENT_SEASON, EVENT_SELL, EVENT_TILL, EVENT_UPGRADE, EVENT_WATER, plotRect } from './farm.js';
 import { createFarmer } from './farmer.js';
@@ -94,7 +94,7 @@ function runGame() {
     accumulator = 0;
     simTime = 0;
     screen = SCREEN_PLAY;
-    announce('Bermain. Olah petak, tanam, siram, panen, jual — capai 600 koin dalam 12 hari.');
+    announce(`Bermain. Olah petak, tanam, siram, panen, jual — capai ${WIN_COINS} koin dalam 12 hari.`);
   }
 
   function endGame() {

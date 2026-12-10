@@ -14,7 +14,7 @@ export function isRaining(day) {
 
 /**
  * Daily growth multiplier for a crop in this season: 2x when the season matches
- * the crop, 1x otherwise. This is the planning hook: plant padi before the rain,
+ * the crop, 1x otherwise. This is the planning hook: plant kangkung before the rain,
  * cabai before the dry heat.
  */
 export function seasonGrowthMultiplier(crop, day) {

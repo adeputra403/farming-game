@@ -13,12 +13,12 @@ sebelum empat musim berganti untuk membayar sewa lahan musim kemarau.
 
 - **Olah** petak dengan Cangkul, **tanam** benih, **siram** tiap hari, **panen**
   saat tanaman berkilau emas, lalu **jual** panen untuk koin.
-- 3 tanaman: **Padi** (cepat, suka Hujan), **Tomat** (suka Pancaroba),
+- 3 tanaman: **Kangkung** (cepat, suka Hujan), **Tomat** (suka Pancaroba),
   **Cabai** (paling mahal, suka Kemarau — benihnya harus dibuka dulu di toko).
 - 4 musim × 3 hari = **12 hari**. Hujan menyiram semua petak gratis; tanaman
   yang cocok dengan musimnya tumbuh 2× lebih cepat; tanaman yang kering tumbuh
   setengah.
-- Target: **600 koin** di akhir hari ke-12. Beli upgrade di toko: Buka Lahan
+- Target: **900 koin** di akhir hari ke-12. Beli upgrade di toko: Buka Lahan
   (+3 petak), Cangkul Baja (kerja 2× lebih cepat), Benih Cabai.
 
 ## Kontrol
@@ -27,7 +27,7 @@ sebelum empat musim berganti untuk membayar sewa lahan musim kemarau.
 | --- | --- |
 | WASD / panah | Gerak Pak Seno |
 | 1–4 | Pilih alat (Cangkul, Benih, Gayung, Sabit) |
-| Z / X / C | Pilih benih (Padi, Tomat, Cabai) |
+| Z / X / C | Pilih benih (Kangkung, Tomat, Cabai) |
 | Spasi / klik petak | Pakai alat di petak terdekat |
 | J | Jual semua panen |
 | T | Tidur (akhiri hari) |
