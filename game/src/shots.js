@@ -10,17 +10,18 @@ import { SCREEN_PLAY } from './render.js';
 
 /**
  * The farmer stands INSIDE the plot he is working (reference style): his feet
- * are 10px above the plot's bottom edge and his body is at the plot's left
- * third, so the crop — shifted +26px right by the renderer — stays visible
- * to his right and his tool/water lands on it. Feet at (rect.x + 46,
- * rect.y + height - 52) keep nearestPlot on this plot (distance to its centre
- * ~40px, far below REACH 210) and the whole 1.5x figure fits inside the
- * 160x148 plot (hat top ~24px below the plot's top edge).
+ * are at the plot's left edge and high enough that his hand and watering can
+ * sit ABOVE the crop, so the water falls down onto the plant instead of
+ * starting below it — and his shirt covers only ~26% of the plot's width,
+ * so the crop — shifted +26px right by the renderer — stays fully visible
+ * to his right and his tool/water lands on it. Feet at (rect.x + 20,
+ * rect.y + 68) keep nearestPlot on this plot (distance to its centre
+ * ~60px, far below REACH 210).
  */
 function poseFarmer(farmer, plotIndex, tool) {
   const rect = { x: 40 + (plotIndex % 6) * 176, y: 92 + Math.floor(plotIndex / 6) * 198, width: 160, height: 148 };
-  farmer.state.x = rect.x + 46;
-  farmer.state.y = rect.y + rect.height - 52;
+  farmer.state.x = rect.x + 20;
+  farmer.state.y = rect.y + 68;
   farmer.state.tool = tool;
   farmer.state.facing = 1;
   farmer.state.moving = false;
@@ -41,22 +42,25 @@ function waterAllDry(farm) {
 /**
  * The cover: day 5 of the Pancaroba season, all 12 plots open and filled, three
  * crops in all four growth stages. The five days are played with the real rules,
- * and the money is the binding constraint — the script below is the cheapest
- * route that still opens both land levels and the chili upgrade by day 5:
+ * and the money is the binding constraint — the script below is the best honest
+ * route the probe in hidden_files/probe-cover-v14c.mjs found:
  *
  * Day 1 (Hujan): till 6 plots, plant kangkung in all 6 (the starting seeds).
- * Day 2: harvest 6 kangkung (+150), buy land level 1, till 6-8, plant kangkung
- *   6-8. Day 3: harvest 3 kangkung (+75), plant tomat 0-1 + kangkung 2-8.
- * Day 4 (Pancaroba): harvest the 5 kangkung in plots 4-8 (+125), buy land
- *   level 2 + chili, till 9-11, plant kangkung 4-8, tomat 9-10, cabai 11.
- * Day 5 morning: harvest one ripe tomat for a real harvest in the inventory,
- *   replant it with kangkung, and buy one spare seed of kangkung and tomat
- *   (a spare cabai seed does not fit the day-5 budget, so the cabai card
- *   honestly shows 0 seeds).
+ * Day 2: harvest 6 kangkung (+150), buy land level 1 + the chili upgrade,
+ *   plant cabai in plot 0 (the earliest chili the rules allow), till 6-8,
+ *   plant kangkung 6-8. Day 3: harvest 3 kangkung (+75), plant tomat 1-2
+ *   + kangkung 3-8. Day 4 (Pancaroba): harvest the kangkung in plots 3-6
+ *   (+100) — plots 7-8 stay standing, so two mature plants show on day 5 —
+ *   buy land level 2, till 9-11, plant kangkung 3-6, tomat 9 (an owned seed),
+ *   kangkung 10, cabai 11. Day 5 morning: harvest the two ripe tomat, sell,
+ *   replant with kangkung, buy one spare kangkung seed.
  *
- * Day-5 field (verified by the probe in hidden_files): plot 0 kangkung seed,
- * 1 tomat ready, 2-3 kangkung ready, 4-8 kangkung growing, 9-10 tomat growing,
- * 11 cabai sprout; coins 3, seeds [1,5,0], harvest [0,1,0]. The farmer waters
+ * Day-5 field (verified by the probe): plot 0 cabai growing (0.75), plots
+ * 1-2 kangkung seed, plots 3-6 kangkung growing, plots 7-8 kangkung mature,
+ * plot 9 tomat growing, plot 10 kangkung growing, plot 11 cabai sprout;
+ * coins 80, seeds [1,3,0], harvest [0,0,0]. A mature cabai on day 5 is
+ * impossible under the real rules (the earliest chili is planted day 2 and
+ * needs 4 days, so it is mature on day 6 at the earliest). The farmer waters
  * the cabai sprout in plot 11.
  */
 function stageCover(farm, farmer) {
@@ -66,12 +70,17 @@ function stageCover(farm, farmer) {
   for (let index = 0; index < 6; index += 1) farm.plantPlot(index);
   waterAllDry(farm);
   farm.endDay();
-  // Day 2: harvest the 6 kangkung, sell, buy land level 1, till 6-8, plant
-  // kangkung there, water.
+  // Day 2: harvest the 6 kangkung, sell, buy land level 1 AND the chili
+  // upgrade, plant cabai in plot 0 (the earliest chili the rules allow),
+  // till 6-8, plant kangkung there, water.
   for (let index = 0; index < 6; index += 1) farm.harvestPlot(index);
   farm.sellHarvest();
   farm.buyUpgrade('land');
+  farm.buyUpgrade('chili');
   for (let index = 6; index < 9; index += 1) farm.tillPlot(index);
+  farm.state.selectedSeed = 2;
+  farm.buySeed(2);
+  farm.plantPlot(0);
   farm.state.selectedSeed = 0;
   for (let index = 6; index < 9; index += 1) {
     if (farm.state.seeds[0] > 0) farm.plantPlot(index);
@@ -79,53 +88,57 @@ function stageCover(farm, farmer) {
   }
   waterAllDry(farm);
   farm.endDay();
-  // Day 3: harvest the 3 kangkung, sell, plant tomat 0-1 (kept standing — they
-  // are the ripe stage-3 row on day 5) and kangkung 2-8, water.
+  // Day 3: harvest the 3 kangkung, sell, plant tomat 1-2 and kangkung 3-8, water.
   for (let index = 6; index < 9; index += 1) farm.harvestPlot(index);
   farm.sellHarvest();
   farm.state.selectedSeed = 1;
-  for (let index = 0; index < 2; index += 1) { farm.buySeed(1); farm.plantPlot(index); }
+  for (let index = 1; index < 3; index += 1) { farm.buySeed(1); farm.plantPlot(index); }
   farm.state.selectedSeed = 0;
-  for (let index = 2; index < 9; index += 1) {
+  for (let index = 3; index < 9; index += 1) {
     if (farm.state.seeds[0] > 0) farm.plantPlot(index);
     else { farm.buySeed(0); farm.plantPlot(index); }
   }
   waterAllDry(farm);
   farm.endDay();
-  // Day 4 (Pancaroba): harvest the 5 kangkung in plots 4-8, sell, buy land
-  // level 2 + chili, till 9-11, plant kangkung 4-8, tomat 9-10, cabai 11, water.
-  for (let index = 4; index < 9; index += 1) farm.harvestPlot(index);
+  // Day 4 (Pancaroba): harvest the kangkung in plots 3-6 only — plots 7-8
+  // stay standing, so two mature plants show on day 5 — sell, buy land
+  // level 2, till 9-11, plant kangkung 3-6, tomat 9 (an owned seed),
+  // kangkung 10, cabai 11, water.
+  for (let index = 3; index < 7; index += 1) farm.harvestPlot(index);
   farm.sellHarvest();
   farm.buyUpgrade('land');
   for (let index = 9; index < 12; index += 1) farm.tillPlot(index);
-  farm.buyUpgrade('chili');
   farm.state.selectedSeed = 0;
-  for (let index = 4; index < 9; index += 1) { farm.buySeed(0); farm.plantPlot(index); }
+  for (let index = 3; index < 7; index += 1) { farm.buySeed(0); farm.plantPlot(index); }
   farm.state.selectedSeed = 1;
-  for (let index = 9; index < 11; index += 1) { farm.buySeed(1); farm.plantPlot(index); }
+  farm.plantPlot(9);
+  farm.state.selectedSeed = 0;
+  farm.buySeed(0);
+  farm.plantPlot(10);
   farm.state.selectedSeed = 2;
   farm.buySeed(2);
   farm.plantPlot(11);
   waterAllDry(farm);
   farm.endDay();
-  // Day 5 morning: harvest one ripe tomat (plot 0) for a real harvest in the
-  // inventory, replant it with kangkung, and buy one spare seed of kangkung
-  // and tomat. (A spare cabai seed does not fit the day-5 budget — the script
-  // already spent 369 of the 390 coins earned on both land levels + chili —
-  // so the cabai card honestly shows 0 seeds; the cabai is in the field.)
-  farm.harvestPlot(0);
+  // Day 5 morning: harvest the two ripe tomat, sell them, replant with
+  // kangkung, and buy one spare kangkung seed. The cover then shows 80
+  // coins (bar ~9%), 12 filled plots, 3 crops, 4 stages, 2 mature plants,
+  // and cabai at two stages (growing in plot 0, sprout in plot 11).
+  for (let index = 1; index < 3; index += 1) farm.harvestPlot(index);
+  farm.sellHarvest();
   farm.state.selectedSeed = 0;
+  for (let index = 1; index < 3; index += 1) { farm.buySeed(0); farm.plantPlot(index); }
   farm.buySeed(0);
-  farm.plantPlot(0);
-  farm.buySeed(0);
-  farm.buySeed(1);
   farm.state.selectedSeed = 0;
   farm.state.dayTime = 15;
   farm.state.messageTime = 0;
   farm.state.message = '';
   // The farmer waters the cabai sprout in plot 11, at its left edge.
+  // Swing 0.27 (early pour): the can points ~34° down, so the spout sits
+  // above the sprout and the stream falls onto it — at 0.14 the can points
+  // straight down and the spout is already at the soil.
   poseFarmer(farmer, 11, TOOL_WATER);
-  farmer.state.swing = 0.14;
+  farmer.state.swing = 0.27;
   return { screen: SCREEN_PLAY, best: 0 };
 }
 
@@ -229,11 +242,17 @@ function harvestMostReady(farm) {
 
 /** The drought: day 8, the Kemarau season. The autopilot has played seven days,
  * so the morning's crops are all unwatered — cracked soil, wilted leaves (the
- * wilt rule: unwatered in Kemarau), an orange sky. The farmer stands inside
- * a wilted growing cabai's plot, mid-swing with the watering can, water
+ * wilt rule: unwatered in Kemarau), an orange sky. Two ripe tomato plots (0
+ * and 5) are watered this morning, so they stay green and mature while the
+ * rest of the field stays wilted yellow — the contrast is shape as well as
+ * colour (upright green leaves vs drooping yellow blades). The farmer stands
+ * inside a wilted growing cabai's plot, mid-swing with the watering can, water
  * falling on it. No opening banner here: it only belongs to day 1. */
 function stageDrought(farm, farmer) {
   playDays(farm, 7);
+  // D10: water two ripe tomato plots so they stay green and mature.
+  farm.waterPlot(0);
+  farm.waterPlot(5);
   farm.state.dayTime = 20;
   farm.state.messageTime = 0;
   farm.state.message = '';
@@ -251,7 +270,7 @@ function stageDrought(farm, farmer) {
   }
   if (target === -1) target = 1;
   poseFarmer(farmer, target, TOOL_WATER);
-  farmer.state.swing = 0.14;
+  farmer.state.swing = 0.27;
   return { screen: SCREEN_PLAY, best: farm.state.coins };
 }
 
@@ -264,7 +283,7 @@ function stageHarvest(farm, farmer) {
   for (let index = 0; index < farm.state.plots.length; index += 1) {
     if (farm.isReady(farm.state.plots[index])) { ready = index; break; }
   }
-  // Stand inside the plot, at its left third: the ripe crop is shifted
+  // Stand inside the plot, at its left edge: the ripe crop is shifted
   // right by the renderer, so it stays visible beside him.
   poseFarmer(farmer, ready === -1 ? 4 : ready, TOOL_SICKLE);
   return { screen: SCREEN_PLAY, best: farm.state.coins };

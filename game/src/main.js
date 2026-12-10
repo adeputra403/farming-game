@@ -65,6 +65,9 @@ function renderGameToText() {
 
 function runShot(name) {
   const scene = stageShot(name, farm, farmer);
+  // Staged shots never step the farmer (no loop runs here), so the swing
+  // stays exactly at the value the staging set — the watering shots rely on
+  // this: swing 0.27 is the early pour, can tilted ~34° down.
   let painted = 0;
   function paint() {
     renderer.draw(farm, farmer, scene.screen, scene.best, DAY_SECONDS, 12, false);

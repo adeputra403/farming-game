@@ -106,7 +106,9 @@ export function createFarmer() {
     return arrived;
   }
 
-  /** Try to work `plotIndex` with `tool` through the farm rules; starts the swing. */
+  /** Try to work `plotIndex` with `tool` through the farm rules; starts the swing.
+   * The swing starts at 0.28 and decays in step(); staged screenshots set it
+   * directly — 0.27 is the early pour, when the can is tilted ~34° down. */
   function useTool(farm, plotIndex, tool) {
     if (state.cooldown > 0 || plotIndex < 0) return 0;
     let events = 0;

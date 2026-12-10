@@ -199,14 +199,15 @@ function drawGrowingCrop(crop, cx, cy, sway) {
       context.fill();
     }
   } else {
-    // Cabai muda: tiga daun sempit + dua polong muda hijau.
+    // Cabai muda: tiga daun sempit + tiga polong muda menggantung — siluet
+    // polong yang menjuntai adalah yang membedakan cabai dari tomat.
     leafEllipse(x - 16, cy - 2, 13, 6, -0.5, crop.leaf);
     leafEllipse(x + 16, cy - 2, 13, 6, 0.5, crop.leaf);
     leafEllipse(x, cy - 16, 8, 13, 0, '#4a9a42');
-    context.fillStyle = '#7fae3f';
-    for (const side of [-1, 1]) {
+    context.fillStyle = '#a8b83f';
+    for (const [dx, dy, rot] of [[-14, 10, 0.15], [0, 14, 0], [14, 10, -0.15]]) {
       context.beginPath();
-      context.ellipse(x + side * 14, cy + 8, 4, 9, side * 0.15, 0, Math.PI * 2);
+      context.ellipse(x + dx, cy + dy, 4, 12, rot, 0, Math.PI * 2);
       context.fill();
     }
   }
@@ -604,20 +605,22 @@ function drawWiltedCrop(crop, stage, cx, cy, sway) {
     context.beginPath();
     context.arc(830 - 16 + 32 * progress, 32 - Math.sin(progress * Math.PI) * 14, 7, 0, Math.PI * 2);
     context.fill();
-    // Right: target progress + harvest count. The bar sits high and the
-    // harvest count low, with clear air between them — they used to crowd.
+    // Right: target progress + harvest count. The three rows share the air
+    // evenly (safe area: 4px to the bar above, 4px to the header line below).
     const totalHarvest = s.harvest[0] + s.harvest[1] + s.harvest[2];
-    text(`Target ${WIN_COINS} koin`, 1256, 24, 20, PALETTE.text, 'right', 'bold');
+    text(`Target ${WIN_COINS} koin`, 1256, 22, 20, PALETTE.text, 'right', 'bold');
     context.fillStyle = '#d8c49a';
-    roundRect(context, 1052, 30, 204, 11, 6);
+    roundRect(context, 1052, 28, 204, 10, 5);
     context.fill();
     context.fillStyle = PALETTE.green;
     const fillWidth = Math.min(1, s.coins / WIN_COINS) * 204;
-    if (fillWidth > 0) {
-      roundRect(context, 1052, 30, fillWidth, 11, 6);
+    // Empty state: a fill narrower than the corner radius renders as a blob
+    // at the bar's left end, so near-zero progress shows a clean empty bar.
+    if (fillWidth > 12) {
+      roundRect(context, 1052, 28, fillWidth, 10, 5);
       context.fill();
     }
-    text(`Panen: ${totalHarvest}`, 1256, 59, 20, PALETTE.text, 'right');
+    text(`Panen: ${totalHarvest}`, 1256, 56, 20, PALETTE.text, 'right');
     if (muted) text('Suara: mati (M)', 1000, 62, 20, PALETTE.muted, 'right');
   }
 
@@ -640,20 +643,21 @@ function drawWiltedCrop(crop, stage, cx, cy, sway) {
       context.strokeStyle = owned ? PALETTE.green : '#c9a86a';
       context.lineWidth = 2;
       context.stroke();
+      // Line spacing 28px for 20px text (1.4x): name, desc, price each breathe.
       text(upgrade.name, SHOP.x + 18, y + 24, 20, PALETTE.text, 'left', 'bold');
-      text(upgrade.desc, SHOP.x + 18, y + 46, 20, PALETTE.muted, 'left');
+      text(upgrade.desc, SHOP.x + 18, y + 52, 20, PALETTE.muted, 'left');
       if (owned) {
-        text('✓ DIBELI', SHOP.x + 18, y + 74, 20, PALETTE.green, 'left', 'bold');
+        text('✓ DIBELI', SHOP.x + 18, y + 82, 20, PALETTE.green, 'left', 'bold');
         for (let i = 0; i < upgrade.maxLevel; i += 1) {
           context.fillStyle = PALETTE.green;
           context.beginPath();
-          context.arc(SHOP.x + SHOP.width - 24 - i * 18, y + 68, 6, 0, Math.PI * 2);
+          context.arc(SHOP.x + SHOP.width - 24 - i * 18, y + 76, 6, 0, Math.PI * 2);
           context.fill();
         }
       } else {
-        coinIcon(SHOP.x + 26, y + 68, 9);
-        text(`${cost}`, SHOP.x + 42, y + 74, 20, s.coins >= cost ? PALETTE.text : PALETTE.red, 'left', 'bold');
-        text(`klik beli`, SHOP.x + SHOP.width - 18, y + 74, 20, PALETTE.muted, 'right');
+        coinIcon(SHOP.x + 26, y + 76, 9);
+        text(`${cost}`, SHOP.x + 42, y + 82, 20, s.coins >= cost ? PALETTE.text : PALETTE.red, 'left', 'bold');
+        text(`klik beli`, SHOP.x + SHOP.width - 18, y + 82, 20, PALETTE.muted, 'right');
       }
       y += 100;
     }
@@ -677,9 +681,10 @@ function drawWiltedCrop(crop, stage, cx, cy, sway) {
       context.strokeStyle = selected ? PALETTE.gold : '#c9a86a';
       context.lineWidth = selected ? 4 : 2;
       context.stroke();
-      text(tool.name, x + TOOL_SLOT.size / 2, y + 30, 20, PALETTE.text, 'center', 'bold');
-      text(`tombol ${tool.key}`, x + TOOL_SLOT.size / 2, y + 54, 20, PALETTE.muted, 'center');
-      text(tool.verb, x + TOOL_SLOT.size / 2, y + 78, 20, selected ? '#8a6a00' : PALETTE.muted, 'center');
+      // Line spacing 28px for 20px text (1.4x).
+      text(tool.name, x + TOOL_SLOT.size / 2, y + 28, 20, PALETTE.text, 'center', 'bold');
+      text(`tombol ${tool.key}`, x + TOOL_SLOT.size / 2, y + 56, 20, PALETTE.muted, 'center');
+      text(tool.verb, x + TOOL_SLOT.size / 2, y + 84, 20, selected ? '#8a6a00' : PALETTE.muted, 'center');
     }
     // Seeds — reference layout: name on top, "Benih N · Panen N" in the
     // middle, green price pill "+ N koin" at the bottom. The pill IS the buy
@@ -698,10 +703,11 @@ function drawWiltedCrop(crop, stage, cx, cy, sway) {
       context.stroke();
       context.fillStyle = crop.colour;
       context.beginPath();
-      context.arc(x + 16, y + 22, 8, 0, Math.PI * 2);
+      context.arc(x + 16, y + 18, 8, 0, Math.PI * 2);
       context.fill();
-      text(crop.name, x + 30, y + 28, 20, locked ? PALETTE.muted : PALETTE.text, 'left', 'bold');
-      text(`Benih ${s.seeds[id]} · Panen ${s.harvest[id]}`, x + 14, y + 54, 20, PALETTE.text, 'left');
+      // Line spacing 28px for 20px text (1.4x): name, then stock line.
+      text(crop.name, x + 30, y + 24, 20, locked ? PALETTE.muted : PALETTE.text, 'left', 'bold');
+      text(`Benih ${s.seeds[id]} · Panen ${s.harvest[id]}`, x + 14, y + 52, 20, PALETTE.text, 'left');
       if (locked) {
         text('TERKUNCI', x + SEED_SLOT.width / 2, y + 79, 20, PALETTE.red, 'center', 'bold');
       } else {
@@ -860,32 +866,65 @@ function drawWiltedCrop(crop, stage, cx, cy, sway) {
     context.fill();
   }
 
-  /** Water flying from the farmer's hand onto the plot he is working: the
-   * arc lands on the crop, so watering always reads as watering the plant —
-   * never the path below it. Only drawn mid-swing with the watering can. */
-  function drawWaterArc(farmer, plot) {
+  /** Water pouring DOWN from the watering can's mouth onto the plant (B4):
+   * the spout tip is computed from the same swing + hand position the farmer
+   * drawing uses, so the stream starts where the can actually points — never
+   * above the can. The stream falls in a curve that leaves the spout
+   * vertically and bends onto the plant's base (Movement: the flow runs
+   * source -> target), with a splash at the base and droplets on the leaves.
+   * Only drawn mid-swing with the watering can. */
+  function drawWaterArc(farmer, plot, simTime) {
     const f = farmer.state;
     const rect = plotRect(plot.index);
-    const handX = f.x + f.facing * 33;
-    const handY = f.y - 9;
+    const scale = 1.5; // same as drawFarmer
+    const bob = f.moving ? Math.sin(simTime * 14) * 3 : Math.sin(simTime * 2) * 1.5;
+    const handX = f.x + f.facing * 22 * scale;
+    const handY = f.y + (-6 + bob) * scale;
+    // The can is rotated around the hand by (0.5 + swing) — mirror drawFarmer.
+    const swing = f.swing > 0 ? Math.sin((0.28 - f.swing) / 0.28 * Math.PI) * 0.9 : 0;
+    const theta = f.facing * (0.5 + swing);
+    const cos = Math.cos(theta);
+    const sin = Math.sin(theta);
+    // The spout line ends at local (facing * 30, -4); rotate it around the hand.
+    const lx = f.facing * 30;
+    const spoutX = handX + (lx * cos + 4 * sin) * scale;
+    const spoutY = handY + (lx * sin - 4 * cos) * scale;
     // The crop in the worked plot is shifted +26px right (see drawPlot), so
-    // the water lands on the plant, not on the empty left half of the plot.
+    // the water lands on the plant's base, not on the empty left half.
     const targetX = rect.x + rect.width / 2 + 26;
-    const targetY = rect.y + rect.height / 2 - 10;
-    context.fillStyle = 'rgba(74,168,221,0.9)';
-    for (let i = 0; i < 4; i += 1) {
-      const t = 0.25 + i * 0.2;
-      const x = handX + (targetX - handX) * t;
-      const y = handY + (targetY - handY) * t - Math.sin(t * Math.PI) * 26;
+    const targetY = rect.y + rect.height / 2 + 26;
+    // One continuous stream: a quadratic that leaves the spout vertically
+    // and bends onto the plant's base — always downward, never arcing up.
+    context.strokeStyle = 'rgba(74,168,221,0.55)';
+    context.lineWidth = 4;
+    context.beginPath();
+    context.moveTo(spoutX, spoutY);
+    context.quadraticCurveTo(spoutX, targetY, targetX, targetY);
+    context.stroke();
+    // Droplets along the same curve.
+    context.fillStyle = 'rgba(74,168,221,0.95)';
+    for (let i = 0; i < 5; i += 1) {
+      const t = 0.15 + i * 0.18;
+      const mt = 1 - t;
+      const x = mt * mt * spoutX + 2 * mt * t * spoutX + t * t * targetX;
+      const y = mt * mt * spoutY + 2 * mt * t * targetY + t * t * targetY;
       context.beginPath();
-      context.arc(x, y, 3.5, 0, Math.PI * 2);
+      context.arc(x, y, 4, 0, Math.PI * 2);
       context.fill();
     }
-    // Splash where the water lands on the plant.
+    // Splash where the water lands on the plant's base.
     context.fillStyle = 'rgba(74,168,221,0.55)';
-    for (const [dx, dy] of [[-12, 4], [0, 8], [12, 4]]) {
+    for (const [dx, dy] of [[-12, 2], [0, 6], [12, 2]]) {
       context.beginPath();
-      context.arc(targetX + dx, targetY + dy, 3, 0, Math.PI * 2);
+      context.arc(targetX + dx, targetY + dy, 3.5, 0, Math.PI * 2);
+      context.fill();
+    }
+    // Two droplets on the leaves, so the water visibly touches the plant.
+    context.fillStyle = 'rgba(74,168,221,0.9)';
+    const cy = rect.y + rect.height / 2;
+    for (const [dx, dy] of [[-10, -4], [12, 4]]) {
+      context.beginPath();
+      context.arc(targetX + dx, cy + dy, 3, 0, Math.PI * 2);
       context.fill();
     }
   }
@@ -915,7 +954,7 @@ function drawWiltedCrop(crop, stage, cx, cy, sway) {
     if (season.leaves !== null) drawLeaves(simTime, season.leaves);
     drawFarmer(farmer, simTime);
     if (farmer.state.tool === 2 && farmer.state.swing > 0 && highlightPlot >= 0) {
-      drawWaterArc(farmer, farm.state.plots[highlightPlot]);
+      drawWaterArc(farmer, farm.state.plots[highlightPlot], simTime);
     }
     if (highlightPlot >= 0) {
       drawVerbPill(farm.state.plots[highlightPlot], verbLabelFor(farm, farmer, farm.state.plots[highlightPlot]));

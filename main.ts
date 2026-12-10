@@ -11,7 +11,12 @@
 // wilted plant, day 10 Tuai harvesting cabai. v1.3 redrew the crop sprites so the
 // four growth stages and the three mature crops read at a glance (kangkung fan,
 // tomat red fruit, cabai hanging pods; wilted leaves droop), and the farmer now
-// stands inside the plot he is working.
+// stands inside the plot he is working. v1.4 fixed Claude's round-3 notes: the
+// cover shows 80 coins from an optimal honest day-5 playthrough (a mature cabai
+// on day 5 is impossible under the real rules, so the cover shows a growing
+// cabai instead), the water now pours down from the can's mouth onto the plant,
+// the farmer stands at the plot's left edge so the crop stays fully visible,
+// and the HUD spacing is fixed.
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
