@@ -84,137 +84,77 @@ export function createRenderer(canvas) {
   }
 
 /**
- * One crop at its growth stage. The four stages are drawn to be told apart at a
- * glance: seed dots low in the soil, a low sprout, a half-grown plant with small
- * pale young fruit, and a full plant with a pulsing gold frame and big ripe
- * fruit. Kangkung is broad flat leaves with no stalk — it must never read as
- * corn. `wilted` (Kemarau, not watered today) turns the leaves dry and pale.
+ * One crop at its growth stage, redrawn v1.3 to follow the shapes of Kyrito's
+ * reference (own code, not copied pixels). The four stages form a clear size
+ * ladder from the soil line (cy + 24): seed dots ~14px, sprout ~30px, growing
+ * ~50px, mature ~65-75px — and the three mature crops are told apart at a
+ * glance: kangkung is a tall fan of upright blades, tomat is a bush with big
+ * round RED fruit, cabai is a bush with long RED pods hanging down. `wilted`
+ * (Kemarau, not watered today) makes the leaves hang down in long yellow
+ * blades, not just change colour. `shiftX` moves the crop right inside the
+ * plot the farmer is standing in, so the plant stays visible beside him.
  */
-function drawCrop(plot, rect, simTime, wilted) {
+function drawCrop(plot, rect, simTime, wilted, shiftX) {
   const crop = CROPS[plot.crop.type];
   const stage = growthStage(plot);
-  const cx = rect.x + rect.width / 2;
+  const cx = rect.x + rect.width / 2 + (shiftX || 0);
   const cy = rect.y + rect.height / 2;
-  const leaf = wilted ? '#c9b83a' : crop.leaf;
   const sway = Math.sin(simTime * 2 + plot.index) * 3;
   if (stage === 0) {
-    // Benih: tiga titik di tanah.
-    context.fillStyle = crop.colour;
+    // Benih: tiga butir cokelat muda di tanah, seperti acuan.
     for (let i = -1; i <= 1; i += 1) {
+      context.fillStyle = '#d9b380';
       context.beginPath();
-      context.arc(cx + i * 34, cy + 8, 6, 0, Math.PI * 2);
+      context.arc(cx + i * 34, cy + 10, 7, 0, Math.PI * 2);
+      context.fill();
+      context.fillStyle = '#b98f45';
+      context.beginPath();
+      context.arc(cx + i * 34 - 2, cy + 8, 2, 0, Math.PI * 2);
       context.fill();
     }
-    context.fillStyle = leaf;
-    context.fillRect(cx - 2, cy - 2, 4, 10);
     return;
   }
   if (stage === 1) {
-    // Kecambah: rendah, sepasang daun kecil per tanaman — tingginya sekitar
-    // sepertiga tanaman siap panen.
+    // Kecambah: tiga tunas kecil berdaun dua, hijau muda — jelas lebih kecil
+    // dari tahap tumbuh. Layu: daunnya terkulai ke bawah.
+    const sproutLeaf = wilted ? '#d8c94a' : '#a8d94a';
     for (let i = -1; i <= 1; i += 1) {
       const px = cx + i * 34 + sway;
-      // Wilted sprouts droop: the leaf tips point down instead of up.
-      const tipY = wilted ? cy + 30 : cy + 6;
-      const leafY = wilted ? cy + 28 : cy + 4;
-      context.strokeStyle = leaf;
+      const droop = wilted ? 1 : 0;
+      context.strokeStyle = sproutLeaf;
       context.lineWidth = 4;
       context.beginPath();
       context.moveTo(px, cy + 22);
-      context.lineTo(px - 8, tipY);
-      context.moveTo(px, cy + 22);
-      context.lineTo(px + 8, tipY);
+      context.lineTo(px, cy + 2);
       context.stroke();
-      context.fillStyle = leaf;
+      context.fillStyle = sproutLeaf;
+      for (const side of [-1, 1]) {
+        context.beginPath();
+        context.ellipse(px + side * 9, cy - 2 + droop * 12, 8, 5, side * (wilted ? 0.9 : -0.5), 0, Math.PI * 2);
+        context.fill();
+      }
       context.beginPath();
-      context.ellipse(px - 8, leafY, 6, 4, wilted ? 0.5 : -0.5, 0, Math.PI * 2);
-      context.fill();
-      context.beginPath();
-      context.ellipse(px + 8, leafY, 6, 4, wilted ? -0.5 : 0.5, 0, Math.PI * 2);
+      context.arc(px, cy - 6 + droop * 8, 3, 0, Math.PI * 2);
       context.fill();
     }
     return;
   }
-  // Tahap 2 (tumbuh, setengah besar) dan 3 (siap panen, penuh + berkilau).
-  // Height above the soil line (cy + 24): sprout ~22, growing ~44, ready ~60.
-  const full = stage === 3;
-  const leafTop = full ? cy - 36 : cy - 20;
-  const leafRy = full ? 30 : 22;
-  const leafRx = full ? 22 : 16;
-  context.fillStyle = leaf;
-  for (let i = -1; i <= 1; i += 1) {
-    const px = cx + i * 28 + sway;
-    // Wilted leaves hang lower and tilt outward-down.
-    const py = leafTop + leafRy + Math.abs(i) * 4 + (wilted ? 12 : 0);
-    context.beginPath();
-    if (crop.id === 0) {
-      // Kangkung: daun lebar dan pipih, tanpa batang.
-      context.ellipse(px, py, leafRx, leafRy, wilted ? 0.7 * i : 0.25 * i, 0, Math.PI * 2);
-    } else {
-      context.ellipse(px, py, leafRx, leafRy, wilted ? 0.6 * i : 0, 0, Math.PI * 2);
-    }
-    context.fill();
-  }
-  if (crop.id === 0) {
-    // Daun tengah yang lebih terang supaya rumpun kangkung terbaca berdaun, bukan gumpalan.
-    context.fillStyle = wilted ? '#d8c94a' : '#7cc24f';
-    context.beginPath();
-    context.ellipse(cx + sway, full ? cy - 12 : cy + 2, full ? 12 : 9, full ? 18 : 12, 0, 0, Math.PI * 2);
-    context.fill();
+  // Tahap 2 dan 3 digambar per tanaman (helper di bawah): tumbuh = satu
+  // batang + 3 daun; matang = bentuk khas tiap tanaman + bingkai emas.
+  if (wilted) {
+    drawWiltedCrop(crop, stage, cx, cy, sway);
+    return;
   }
   if (stage === 2) {
-    // Buah muda: kecil dan hijau pucat — jelas belum matang di samping tanaman siap panen.
-    if (crop.id === 1) {
-      context.fillStyle = '#8fae4a';
-      for (let i = -1; i <= 1; i += 1) {
-        context.beginPath();
-        context.arc(cx + i * 24 + sway, cy - 2, 5, 0, Math.PI * 2);
-        context.fill();
-      }
-    } else if (crop.id === 2) {
-      context.fillStyle = '#7fae3f';
-      for (let i = -1; i <= 1; i += 1) {
-        context.beginPath();
-        context.ellipse(cx + i * 22 + sway, cy + 2, 4, 9, 0.15 * i, 0, Math.PI * 2);
-        context.fill();
-      }
-    }
+    drawGrowingCrop(crop, cx, cy, sway);
     return;
   }
-  // Siap panen: bingkai emas berdenyut + buah matang besar + kilau.
+  // Siap panen: bentuk khas tiap tanaman + bingkai emas berdenyut + kilau.
+  drawMatureCrop(crop, cx, cy, sway);
   const pulse = 0.5 + 0.5 * Math.sin(simTime * 4);
   context.strokeStyle = `rgba(242, 201, 76, ${0.8 + 0.2 * pulse})`;
   context.lineWidth = 6;
   context.strokeRect(rect.x + 3, rect.y + 3, rect.width - 6, rect.height - 6);
-  context.fillStyle = crop.colour;
-  if (crop.id === 0) {
-    // Kangkung siap: kilau putih di ujung daun — panennya daun, bukan buah.
-    context.fillStyle = '#e8f5c0';
-    for (let i = -1; i <= 1; i += 1) {
-      context.beginPath();
-      context.ellipse(cx + i * 30 + sway, cy - 26, 7, 4, 0.3 * i, 0, Math.PI * 2);
-      context.fill();
-    }
-  } else if (crop.id === 2) {
-    // Cabai: polong merah panjang menggantung, siluetnya beda dari tomat.
-    for (let i = -1; i <= 1; i += 1) {
-      context.beginPath();
-      context.ellipse(cx + i * 28 + sway, cy - 14, 6, 14, 0.15 * i, 0, Math.PI * 2);
-      context.fill();
-      context.beginPath();
-      context.ellipse(cx + i * 14 + sway, cy + 2, 5, 12, -0.15 * i, 0, Math.PI * 2);
-      context.fill();
-    }
-  } else {
-    for (let i = -1; i <= 1; i += 1) {
-      context.beginPath();
-      context.arc(cx + i * 28 + sway, cy - 18, 11, 0, Math.PI * 2);
-      context.fill();
-      context.beginPath();
-      context.arc(cx + i * 14 + sway, cy + 2, 9, 0, Math.PI * 2);
-      context.fill();
-    }
-  }
   context.fillStyle = '#fff2a8';
   context.beginPath();
   context.arc(cx - 40 + sway, cy - 46, 3 + pulse * 2, 0, Math.PI * 2);
@@ -222,6 +162,155 @@ function drawCrop(plot, rect, simTime, wilted) {
   context.beginPath();
   context.arc(cx + 44 - sway, cy - 30, 2 + pulse * 2, 0, Math.PI * 2);
   context.fill();
+}
+
+/** One filled ellipse leaf — the shared brush for the crop helpers below. */
+function leafEllipse(x, y, rx, ry, rotation, colour) {
+  context.fillStyle = colour;
+  context.beginPath();
+  context.ellipse(x, y, rx, ry, rotation, 0, Math.PI * 2);
+  context.fill();
+}
+
+/** Stage 2 (tumbuh): one stem, three leaves — clearly smaller than a mature
+ * plant, clearly bigger than a sprout. Young fruit is pale green. */
+function drawGrowingCrop(crop, cx, cy, sway) {
+  const x = cx + sway;
+  context.strokeStyle = crop.leaf;
+  context.lineWidth = 4;
+  context.beginPath();
+  context.moveTo(x, cy + 24);
+  context.lineTo(x, cy - 6);
+  context.stroke();
+  if (crop.id === 0) {
+    // Kangkung muda: tiga daun runcing tegak.
+    leafEllipse(x - 16, cy - 4, 13, 7, -0.6, crop.leaf);
+    leafEllipse(x + 16, cy - 4, 13, 7, 0.6, crop.leaf);
+    leafEllipse(x, cy - 18, 9, 14, 0, '#5fb84a');
+  } else if (crop.id === 1) {
+    // Tomat muda: tiga daun bulat + dua buah muda hijau pucat.
+    leafEllipse(x - 17, cy - 2, 14, 9, -0.5, crop.leaf);
+    leafEllipse(x + 17, cy - 2, 14, 9, 0.5, crop.leaf);
+    leafEllipse(x, cy - 16, 11, 13, 0, '#5aa344');
+    context.fillStyle = '#8fae4a';
+    for (const side of [-1, 1]) {
+      context.beginPath();
+      context.arc(x + side * 15, cy + 8, 5, 0, Math.PI * 2);
+      context.fill();
+    }
+  } else {
+    // Cabai muda: tiga daun sempit + dua polong muda hijau.
+    leafEllipse(x - 16, cy - 2, 13, 6, -0.5, crop.leaf);
+    leafEllipse(x + 16, cy - 2, 13, 6, 0.5, crop.leaf);
+    leafEllipse(x, cy - 16, 8, 13, 0, '#4a9a42');
+    context.fillStyle = '#7fae3f';
+    for (const side of [-1, 1]) {
+      context.beginPath();
+      context.ellipse(x + side * 14, cy + 8, 4, 9, side * 0.15, 0, Math.PI * 2);
+      context.fill();
+    }
+  }
+}
+
+/** Stage 3 (matang): the shape that tells each crop apart at a glance —
+ * kangkung a tall fan of upright blades, tomat a bush with big round red
+ * fruit, cabai a bush with long red pods hanging down. */
+function drawMatureCrop(crop, cx, cy, sway) {
+  const x = cx + sway;
+  if (crop.id === 0) {
+    // Kangkung matang: rumpun bilah daun tinggi tegak seperti kipas —
+    // batang pucat di tengah, bilah hijau panjang mengarah ke atas.
+    context.strokeStyle = '#cfe8a8';
+    context.lineWidth = 4;
+    for (const angle of [-0.9, -0.55, -0.25, 0, 0.25, 0.55, 0.9]) {
+      context.beginPath();
+      context.moveTo(x, cy + 22);
+      context.lineTo(x + Math.sin(angle) * 56, cy + 22 - Math.cos(angle) * 56);
+      context.stroke();
+    }
+    for (let i = 0; i < 7; i += 1) {
+      const angle = -0.9 + i * 0.3;
+      const bx = x + Math.sin(angle) * 34;
+      const by = cy + 22 - Math.cos(angle) * 34 - 8;
+      leafEllipse(bx, by, 7, 38, angle, i % 2 === 0 ? crop.leaf : '#5fb84a');
+    }
+    return;
+  }
+  // Tomat & cabai: semak hijau bulat di atas batang pendek.
+  context.fillStyle = '#5a3a1e';
+  context.fillRect(x - 3, cy + 8, 6, 16);
+  context.fillStyle = crop.leaf;
+  context.beginPath();
+  context.arc(x - 22, cy - 2, 24, 0, Math.PI * 2);
+  context.fill();
+  context.beginPath();
+  context.arc(x + 22, cy - 2, 24, 0, Math.PI * 2);
+  context.fill();
+  context.beginPath();
+  context.arc(x, cy - 14, 28, 0, Math.PI * 2);
+  context.fill();
+  if (crop.id === 1) {
+    // Tomat matang: 4 buah bulat MERAH besar di depan semak.
+    for (const [dx, dy] of [[-26, -12], [0, -24], [26, -12], [0, 0]]) {
+      context.fillStyle = crop.colour;
+      context.beginPath();
+      context.arc(x + dx, cy + dy, 12, 0, Math.PI * 2);
+      context.fill();
+      context.fillStyle = '#ff8a70';
+      context.beginPath();
+      context.arc(x + dx - 4, cy + dy - 4, 3, 0, Math.PI * 2);
+      context.fill();
+    }
+  } else {
+    // Cabai matang: 4 polong MERAH panjang menggantung di bawah semak.
+    context.fillStyle = crop.colour;
+    for (const [dx, dy, rot] of [[-28, 8, 0.15], [-10, 14, -0.1], [10, 12, 0.12], [28, 6, -0.15]]) {
+      context.beginPath();
+      context.ellipse(x + dx, cy + dy, 6, 15, rot, 0, Math.PI * 2);
+      context.fill();
+    }
+  }
+}
+
+/**
+ * Layu (Kemarau, tidak disiram): daun KUNING yang TERKULAI jelas — bilah
+ * panjang menekuk ke bawah, bukan hanya berubah warna. Buah matang merah
+ * tetap terlihat di balik daun layu, jadi tanaman layu tetap terbaca sebagai
+ * tomat/cabai yang kehausan, bukan tanaman lain.
+ */
+function drawWiltedCrop(crop, stage, cx, cy, sway) {
+  const x = cx + sway;
+  const yellow = '#d8c94a';
+  const yellowDark = '#c9b83a';
+  // Batang menekuk.
+  context.strokeStyle = yellowDark;
+  context.lineWidth = 4;
+  context.beginPath();
+  context.moveTo(x, cy + 24);
+  context.quadraticCurveTo(x + 6, cy + 6, x + 10, cy - 6);
+  context.stroke();
+  // Bilah-bilah layu menggantung ke bawah (sumbu panjang hampir vertikal,
+  // ujungnya mengarah ke bawah-luar).
+  const blades = [[-28, -0.65], [-12, -0.4], [2, 0.35], [18, 0.6], [0, 0.1]];
+  blades.forEach(([dx, rot], i) => {
+    leafEllipse(x + dx, cy + 4, 8, 26, rot, i % 2 === 0 ? yellow : yellowDark);
+  });
+  if (stage === 3 && crop.id !== 0) {
+    context.fillStyle = crop.colour;
+    if (crop.id === 1) {
+      for (const [dx, dy] of [[-20, -8], [8, -14], [22, 2]]) {
+        context.beginPath();
+        context.arc(x + dx, cy + dy, 10, 0, Math.PI * 2);
+        context.fill();
+      }
+    } else {
+      for (const [dx, dy, rot] of [[-22, 6, 0.15], [0, 12, -0.1], [22, 4, -0.15]]) {
+        context.beginPath();
+        context.ellipse(x + dx, cy + dy, 6, 14, rot, 0, Math.PI * 2);
+        context.fill();
+      }
+    }
+  }
 }
 
   /** Tilled soil colour by season: wet and dark in the rain, pale and dry in the drought. */
@@ -312,7 +401,9 @@ function drawCrop(plot, rect, simTime, wilted) {
         context.fill();
       }
     }
-    if (plot.crop !== null) drawCrop(plot, rect, simTime, isWilted(plot, day));
+    // The crop in the plot the farmer stands in shifts right, so the plant
+    // stays visible beside him instead of hiding behind his body.
+    if (plot.crop !== null) drawCrop(plot, rect, simTime, isWilted(plot, day), highlighted ? 26 : 0);
     if (plot.watered && plot.crop !== null) {
       context.fillStyle = PALETTE.water;
       context.beginPath();
@@ -777,7 +868,9 @@ function drawCrop(plot, rect, simTime, wilted) {
     const rect = plotRect(plot.index);
     const handX = f.x + f.facing * 33;
     const handY = f.y - 9;
-    const targetX = rect.x + rect.width / 2;
+    // The crop in the worked plot is shifted +26px right (see drawPlot), so
+    // the water lands on the plant, not on the empty left half of the plot.
+    const targetX = rect.x + rect.width / 2 + 26;
     const targetY = rect.y + rect.height / 2 - 10;
     context.fillStyle = 'rgba(74,168,221,0.9)';
     for (let i = 0; i < 4; i += 1) {

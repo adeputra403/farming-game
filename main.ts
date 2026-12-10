@@ -8,7 +8,10 @@
 // kangkung/tomat/cabai, water daily, harvest, sell, buy upgrades, and reach 900 coins before
 // 12 days and 4 seasons run out. Its 4 screenshots are real renders of its own code, in
 // order: day 5 Pancaroba watering (cover), day 2 Hujan planting, day 8 Kemarau watering a
-// wilted plant, day 10 Tuai harvesting cabai.
+// wilted plant, day 10 Tuai harvesting cabai. v1.3 redrew the crop sprites so the
+// four growth stages and the three mature crops read at a glance (kangkung fan,
+// tomat red fruit, cabai hanging pods; wilted leaves droop), and the farmer now
+// stands inside the plot he is working.
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:

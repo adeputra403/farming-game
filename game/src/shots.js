@@ -9,14 +9,18 @@ import { CROPS, TOOL_SEED, TOOL_SICKLE, TOOL_WATER, UPGRADES } from './config.js
 import { SCREEN_PLAY } from './render.js';
 
 /**
- * The farmer stands at the front edge of a plot, holding a tool, ready to work it.
- * xOffset is negative for the plot's left edge (reference style: the farmer stands
- * at the left, the crop stays visible to his right) and positive for the right edge.
+ * The farmer stands INSIDE the plot he is working (reference style): his feet
+ * are 10px above the plot's bottom edge and his body is at the plot's left
+ * third, so the crop — shifted +26px right by the renderer — stays visible
+ * to his right and his tool/water lands on it. Feet at (rect.x + 46,
+ * rect.y + height - 52) keep nearestPlot on this plot (distance to its centre
+ * ~40px, far below REACH 210) and the whole 1.5x figure fits inside the
+ * 160x148 plot (hat top ~24px below the plot's top edge).
  */
-function poseFarmer(farmer, plotIndex, tool, xOffset) {
+function poseFarmer(farmer, plotIndex, tool) {
   const rect = { x: 40 + (plotIndex % 6) * 176, y: 92 + Math.floor(plotIndex / 6) * 198, width: 160, height: 148 };
-  farmer.state.x = rect.x + rect.width / 2 + (xOffset || 0);
-  farmer.state.y = rect.y + rect.height + 10;
+  farmer.state.x = rect.x + 46;
+  farmer.state.y = rect.y + rect.height - 52;
   farmer.state.tool = tool;
   farmer.state.facing = 1;
   farmer.state.moving = false;
@@ -120,7 +124,7 @@ function stageCover(farm, farmer) {
   farm.state.messageTime = 0;
   farm.state.message = '';
   // The farmer waters the cabai sprout in plot 11, at its left edge.
-  poseFarmer(farmer, 11, TOOL_WATER, -55);
+  poseFarmer(farmer, 11, TOOL_WATER);
   farmer.state.swing = 0.14;
   return { screen: SCREEN_PLAY, best: 0 };
 }
@@ -156,7 +160,7 @@ function stagePlant(farm, farmer) {
   farm.state.selectedSeed = 0;
   farm.state.dayTime = 12;
   farm.state.messageTime = 0;
-  poseFarmer(farmer, 0, TOOL_SEED, -55);
+  poseFarmer(farmer, 0, TOOL_SEED);
   return { screen: SCREEN_PLAY, best: farm.state.coins };
 }
 
@@ -225,8 +229,8 @@ function harvestMostReady(farm) {
 
 /** The drought: day 8, the Kemarau season. The autopilot has played seven days,
  * so the morning's crops are all unwatered — cracked soil, wilted leaves (the
- * wilt rule: unwatered in Kemarau), an orange sky. The farmer stands at the
- * left edge of a wilted growing cabai, mid-swing with the watering can, water
+ * wilt rule: unwatered in Kemarau), an orange sky. The farmer stands inside
+ * a wilted growing cabai's plot, mid-swing with the watering can, water
  * falling on it. No opening banner here: it only belongs to day 1. */
 function stageDrought(farm, farmer) {
   playDays(farm, 7);
@@ -246,7 +250,7 @@ function stageDrought(farm, farmer) {
     }
   }
   if (target === -1) target = 1;
-  poseFarmer(farmer, target, TOOL_WATER, -55);
+  poseFarmer(farmer, target, TOOL_WATER);
   farmer.state.swing = 0.14;
   return { screen: SCREEN_PLAY, best: farm.state.coins };
 }
@@ -260,9 +264,9 @@ function stageHarvest(farm, farmer) {
   for (let index = 0; index < farm.state.plots.length; index += 1) {
     if (farm.isReady(farm.state.plots[index])) { ready = index; break; }
   }
-  // Stand at the plot's left edge, not its centre: at 1.5x size the farmer
-  // would hide the ripe crop he is about to harvest.
-  poseFarmer(farmer, ready === -1 ? 4 : ready, TOOL_SICKLE, -55);
+  // Stand inside the plot, at its left third: the ripe crop is shifted
+  // right by the renderer, so it stays visible beside him.
+  poseFarmer(farmer, ready === -1 ? 4 : ready, TOOL_SICKLE);
   return { screen: SCREEN_PLAY, best: farm.state.coins };
 }
 

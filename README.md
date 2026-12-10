@@ -21,6 +21,10 @@ sebelum empat musim berganti untuk membayar sewa lahan musim kemarau.
   disiram, ia pulih.
 - Target: **900 koin** di akhir hari ke-12. Beli upgrade di toko: Buka Lahan
   (+3 petak), Cangkul Baja (kerja 2× lebih cepat), Benih Cabai.
+- Tanaman terbaca dari bentuknya: kangkung matang rumpun daun tinggi, tomat
+  matang berbuah merah bulat, cabai matang berpolong merah menggantung;
+  tanaman layu daunnya kuning terkulai. Pak Seno berdiri di dalam petak yang
+  sedang ia kerjakan.
 
 ## Kontrol
 

@@ -22,7 +22,9 @@ export const WIN_COINS = 900;
 export const PLOTS = { cols: 6, rows: 2, x: 40, y: 92, width: 160, height: 148, gapX: 16, gapY: 50 };
 export const OPEN_PLOTS = 6;
 
-/** The farmer: Pak Seno, walking between the plots (drawn 1.5x life size). */
+/** The farmer: Pak Seno, walking between the plots (drawn 1.5x life size).
+ * Staged screenshots pose him inside the plot he works (see shots.js), so the
+ * crop there is drawn shifted right to stay visible beside him. */
 export const FARMER = { width: 69, height: 96, speed: 270, startX: 560, startY: 470 };
 
 /** How close the farmer must be to a plot to work it. */
