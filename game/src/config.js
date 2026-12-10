@@ -37,14 +37,14 @@ export const REACH = 210;
 export const STAGE_SPROUT = 0.25;
 export const STAGE_GROWING = 0.5;
 
-/** Tools: 0 hoe, 1 seed, 2 water, 3 sickle. */
+/** Tools: 0 hoe, 1 tugal (planting dibble), 2 water, 3 sickle. */
 export const TOOL_HOE = 0;
 export const TOOL_SEED = 1;
 export const TOOL_WATER = 2;
 export const TOOL_SICKLE = 3;
 export const TOOLS = [
   { id: TOOL_HOE, name: 'Cangkul', key: '1', verb: 'Olah' },
-  { id: TOOL_SEED, name: 'Benih', key: '2', verb: 'Tanam' },
+  { id: TOOL_SEED, name: 'Tugal', key: '2', verb: 'Tanam' },
   { id: TOOL_WATER, name: 'Gayung', key: '3', verb: 'Siram' },
   { id: TOOL_SICKLE, name: 'Sabit', key: '4', verb: 'Panen' },
 ];
@@ -73,9 +73,9 @@ export const SEASONS = [
 
 /** Upgrades. land has two levels (6 -> 9 -> 12 plots); the others are one-off. */
 export const UPGRADES = [
-  { id: 'land', name: 'Buka Lahan', desc: '+3 petak baru', costs: [60, 140], maxLevel: 2 },
-  { id: 'hoe', name: 'Cangkul Baja', desc: 'Kerja 2x cepat', costs: [80], maxLevel: 1 },
-  { id: 'chili', name: 'Benih Cabai', desc: 'Buka benih Cabai', costs: [50], maxLevel: 1 },
+  { id: 'land', name: 'Buka Lahan', desc: '+3 petak', costs: [60, 140], maxLevel: 2 },
+  { id: 'hoe', name: 'Cangkul Baja', desc: '2x cepat', costs: [80], maxLevel: 1 },
+  { id: 'chili', name: 'Benih Cabai', desc: 'Buka Cabai', costs: [50], maxLevel: 1 },
 ];
 
 export const PALETTE = {

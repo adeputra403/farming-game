@@ -6,7 +6,9 @@
 //
 // This entry is Kebun Musim, an original Indonesian seasonal farming game: till plots, plant
 // kangkung/tomat/cabai, water daily, harvest, sell, buy upgrades, and reach 900 coins before
-// 12 days and 4 seasons run out. Its 4 screenshots are real renders of its own code.
+// 12 days and 4 seasons run out. Its 4 screenshots are real renders of its own code, in
+// order: day 5 Pancaroba watering (cover), day 2 Hujan planting, day 8 Kemarau watering a
+// wilted plant, day 10 Tuai harvesting cabai.
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
@@ -25,7 +27,15 @@ const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 mkdirSync(out, { recursive: true });
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
-if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
+// Only the images go to /output: a stray non-image file beside the screenshots must
+// never ride along into the dossier's screenshots/ folder.
+if (existsSync(join(here, 'screenshots'))) {
+  for (const name of readdirSync(join(here, 'screenshots'))) {
+    if (/^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$/.test(name) && /\.(png|jpe?g)$/i.test(name)) {
+      cpSync(join(here, 'screenshots', name), join(out, 'screenshots', name));
+    }
+  }
+}
 
 // The scorer's own caps (reference/gate.json): only text_max_bytes shapes the bytes; the others refuse an entry the
 // scorer would refuse (more than 4 screenshots or one over 256 KiB; more than 993 files in game/ or 48 MiB of game

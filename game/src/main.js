@@ -2,7 +2,7 @@
 // steps (several in a slow frame, none in a fast one), and the renderer paints what is
 // there. The game moves between four screens: title, play, paused and game over.
 //
-// ?seed=N fixes the game. ?shot=cover|progress|drought|harvest (with &seed=N) stages
+// ?seed=N fixes the game. ?shot=cover|plant|drought|harvest (with &seed=N) stages
 // that scene instead of running the loop, paints it twice and sets window.__shotReady
 // for a screenshot.
 import { BEST_KEY, CROPS, DAY_SECONDS, REACH, STEP, TOOLS, UPGRADES, WIN_COINS } from './config.js';
@@ -150,14 +150,16 @@ function runGame() {
         return;
       }
     }
-    // Seed slots and their buy buttons.
+    // Seed slots and their buy pills: the green "+ N koin" pill at the
+    // bottom of the card is the buy button (see SEED_BUY_PILL in render.js).
     const seedSlot = renderer.SEED_SLOT;
+    const buyPill = renderer.SEED_BUY_PILL;
     for (let id = 0; id < CROPS.length; id += 1) {
       const slotX = seedSlot.x + id * (seedSlot.width + seedSlot.gap);
       if (x >= slotX && x <= slotX + seedSlot.width && y >= seedSlot.y && y <= seedSlot.y + seedSlot.height) {
-        const buyX = slotX + seedSlot.width - 18;
-        const buyY = seedSlot.y + 22;
-        if (Math.hypot(x - buyX, y - buyY) <= 18) {
+        const pillX = slotX + buyPill.x;
+        const pillY = seedSlot.y + buyPill.y;
+        if (x >= pillX && x <= pillX + buyPill.width && y >= pillY && y <= pillY + buyPill.height) {
           soundFor(farm.buySeed(id));
         } else {
           farm.state.selectedSeed = id;

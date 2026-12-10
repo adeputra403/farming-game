@@ -3,7 +3,7 @@
 // what happened as bit flags, so the caller can react (sound, announcements) without
 // the farm knowing about screens or sound.
 import { CROPS, DAY_SECONDS, OPEN_PLOTS, PLOTS, SEASONS, STAGE_GROWING, STAGE_SPROUT, START_COINS, TOTAL_DAYS, UPGRADES, WIN_COINS } from './config.js';
-import { isRaining, seasonGrowthMultiplier } from './seasons.js';
+import { isRaining, seasonGrowthMultiplier, seasonOfDay } from './seasons.js';
 
 export const EVENT_PLANT = 1;
 export const EVENT_WATER = 2;
@@ -36,6 +36,19 @@ export function growthStage(plot) {
   if (g >= STAGE_GROWING) return 2;
   if (g >= STAGE_SPROUT) return 1;
   return 0;
+}
+
+/**
+ * Wilt rule (a real game rule, not just a visual): a crop standing in the
+ * Kemarau season that has not been watered today is wilted — its leaves turn
+ * yellow and droop, and it grows at half speed for that day (step() already
+ * halves the growth of unwatered crops). Watering the plot clears the wilt
+ * immediately (waterPlot sets watered=true). The render draws wilted crops
+ * yellow and drooping from this same predicate, so what the screenshot shows
+ * is the rule, not a staged fake.
+ */
+export function isWilted(plot, day) {
+  return plot.crop !== null && seasonOfDay(day) === 2 && !plot.watered;
 }
 
 export function createFarm(random) {

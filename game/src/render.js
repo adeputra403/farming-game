@@ -4,7 +4,7 @@
 // every number stays readable when the screenshot is shrunk to 768 px.
 import { CROPS, FIELD, FONT, OPEN_PLOTS, PALETTE, PLOTS, SEASONS, TOOLS, TOTAL_DAYS, UPGRADES, WIN_COINS } from './config.js';
 import { isRaining } from './seasons.js';
-import { growthStage, plotRect } from './farm.js';
+import { growthStage, isWilted, plotRect } from './farm.js';
 
 export const SCREEN_TITLE = 'title';
 export const SCREEN_PLAY = 'play';
@@ -15,8 +15,11 @@ const HUD_H = 64;
 const STRIP_Y = 570;
 const SHOP = { x: 1096, y: 92, width: 168, height: 346 };
 const TOOL_SLOT = { x: 16, y: 582, size: 92, gap: 10 };
-const SEED_SLOT = { x: 452, y: 582, width: 150, height: 92, gap: 12 };
-const SELL_BUTTON = { x: 940, y: 582, width: 180, height: 92 };
+const SEED_SLOT = { x: 430, y: 582, width: 215, height: 92, gap: 10 };
+// The green price pill at the bottom of each seed card is the buy button:
+// fixed 120x26 so the render and the click test in main.js agree exactly.
+const SEED_BUY_PILL = { x: 47, y: 60, width: 120, height: 26 };
+const SELL_BUTTON = { x: 1105, y: 582, width: 170, height: 92 };
 
 function roundRect(context, x, y, width, height, radius) {
   context.beginPath();
@@ -71,7 +74,13 @@ export function createRenderer(canvas) {
     context.strokeStyle = '#b8860b';
     context.lineWidth = 2;
     context.stroke();
-    text('K', x, y + radius * 0.55, radius, '#7a5c00', 'center', 'bold');
+    // No letter inside: the old 'K' was drawn smaller than 20px, and every
+    // text on screen must be >= 20px — a plain gold coin with a darker
+    // centre reads as a coin without any sub-20px glyph.
+    context.fillStyle = '#d9a521';
+    context.beginPath();
+    context.arc(x, y, radius * 0.55, 0, Math.PI * 2);
+    context.fill();
   }
 
 /**
@@ -86,7 +95,7 @@ function drawCrop(plot, rect, simTime, wilted) {
   const stage = growthStage(plot);
   const cx = rect.x + rect.width / 2;
   const cy = rect.y + rect.height / 2;
-  const leaf = wilted ? '#a89a55' : crop.leaf;
+  const leaf = wilted ? '#c9b83a' : crop.leaf;
   const sway = Math.sin(simTime * 2 + plot.index) * 3;
   if (stage === 0) {
     // Benih: tiga titik di tanah.
@@ -105,20 +114,23 @@ function drawCrop(plot, rect, simTime, wilted) {
     // sepertiga tanaman siap panen.
     for (let i = -1; i <= 1; i += 1) {
       const px = cx + i * 34 + sway;
+      // Wilted sprouts droop: the leaf tips point down instead of up.
+      const tipY = wilted ? cy + 30 : cy + 6;
+      const leafY = wilted ? cy + 28 : cy + 4;
       context.strokeStyle = leaf;
       context.lineWidth = 4;
       context.beginPath();
       context.moveTo(px, cy + 22);
-      context.lineTo(px - 8, cy + 6);
+      context.lineTo(px - 8, tipY);
       context.moveTo(px, cy + 22);
-      context.lineTo(px + 8, cy + 6);
+      context.lineTo(px + 8, tipY);
       context.stroke();
       context.fillStyle = leaf;
       context.beginPath();
-      context.ellipse(px - 8, cy + 4, 6, 4, -0.5, 0, Math.PI * 2);
+      context.ellipse(px - 8, leafY, 6, 4, wilted ? 0.5 : -0.5, 0, Math.PI * 2);
       context.fill();
       context.beginPath();
-      context.ellipse(px + 8, cy + 4, 6, 4, 0.5, 0, Math.PI * 2);
+      context.ellipse(px + 8, leafY, 6, 4, wilted ? -0.5 : 0.5, 0, Math.PI * 2);
       context.fill();
     }
     return;
@@ -132,19 +144,20 @@ function drawCrop(plot, rect, simTime, wilted) {
   context.fillStyle = leaf;
   for (let i = -1; i <= 1; i += 1) {
     const px = cx + i * 28 + sway;
-    const py = leafTop + leafRy + Math.abs(i) * 4;
+    // Wilted leaves hang lower and tilt outward-down.
+    const py = leafTop + leafRy + Math.abs(i) * 4 + (wilted ? 12 : 0);
     context.beginPath();
     if (crop.id === 0) {
       // Kangkung: daun lebar dan pipih, tanpa batang.
-      context.ellipse(px, py, leafRx, leafRy, 0.25 * i, 0, Math.PI * 2);
+      context.ellipse(px, py, leafRx, leafRy, wilted ? 0.7 * i : 0.25 * i, 0, Math.PI * 2);
     } else {
-      context.ellipse(px, py, leafRx, leafRy, 0, 0, Math.PI * 2);
+      context.ellipse(px, py, leafRx, leafRy, wilted ? 0.6 * i : 0, 0, Math.PI * 2);
     }
     context.fill();
   }
   if (crop.id === 0) {
     // Daun tengah yang lebih terang supaya rumpun kangkung terbaca berdaun, bukan gumpalan.
-    context.fillStyle = wilted ? '#b8ac68' : '#7cc24f';
+    context.fillStyle = wilted ? '#d8c94a' : '#7cc24f';
     context.beginPath();
     context.ellipse(cx + sway, full ? cy - 12 : cy + 2, full ? 12 : 9, full ? 18 : 12, 0, 0, Math.PI * 2);
     context.fill();
@@ -220,7 +233,7 @@ function drawCrop(plot, rect, simTime, wilted) {
     return '#6b4423';
   }
 
-  function drawPlot(plot, simTime, highlighted, season) {
+  function drawPlot(plot, simTime, highlighted, season, day) {
     const rect = plotRect(plot.index);
     if (plot.locked) {
       // Wild land, not a grey box: bushes and weeds with a small price tag —
@@ -258,7 +271,8 @@ function drawCrop(plot, rect, simTime, wilted) {
       roundRect(context, rect.x + rect.width / 2 - 10, rect.y + 20, 20, 14, 3);
       context.fill();
       const price = plot.index < OPEN_PLOTS + 3 ? UPGRADES[0].costs[0] : UPGRADES[0].costs[1];
-      text(`Buka ${price} koin`, rect.x + rect.width / 2, rect.y + rect.height - 12, 17, '#fff8e6', 'center', 'bold');
+      text('Semak liar', rect.x + rect.width / 2, rect.y + rect.height - 40, 20, '#fff8e6', 'center', 'bold');
+      text(`Buka ${price} koin`, rect.x + rect.width / 2, rect.y + rect.height - 12, 20, '#fff8e6', 'center', 'bold');
       return;
     }
     context.fillStyle = plot.tilled ? tilledSoil(season, plot.watered) : season.grass;
@@ -298,14 +312,17 @@ function drawCrop(plot, rect, simTime, wilted) {
         context.fill();
       }
     }
-    if (plot.crop !== null) drawCrop(plot, rect, simTime, season.id === 2 && !plot.watered);
+    if (plot.crop !== null) drawCrop(plot, rect, simTime, isWilted(plot, day));
     if (plot.watered && plot.crop !== null) {
       context.fillStyle = PALETTE.water;
       context.beginPath();
       context.arc(rect.x + rect.width - 16, rect.y + 16, 9, 0, Math.PI * 2);
       context.fill();
+      // A drawn droplet, not a '~' glyph: no text on screen may be under 20px.
       context.fillStyle = '#fff';
-      text('~', rect.x + rect.width - 16, rect.y + 21, 14, '#fff', 'center', 'bold');
+      context.beginPath();
+      context.ellipse(rect.x + rect.width - 16, rect.y + 17, 3, 5, 0, 0, Math.PI * 2);
+      context.fill();
     }
     if (highlighted) {
       context.strokeStyle = PALETTE.highlight;
@@ -321,10 +338,13 @@ function drawCrop(plot, rect, simTime, wilted) {
     const labelWidth = context.measureText(label).width + 24;
     // Never cover the HUD bar: clamp the pill below it.
     const pillY = Math.max(68, rect.y - 34);
-    context.fillStyle = 'rgba(58,36,16,0.92)';
+    context.fillStyle = '#fff3d6';
     roundRect(context, rect.x + rect.width / 2 - labelWidth / 2, pillY, labelWidth, 28, 8);
     context.fill();
-    text(label, rect.x + rect.width / 2, pillY + 21, 20, '#ffe9a8', 'center', 'bold');
+    context.strokeStyle = '#c9a86a';
+    context.lineWidth = 2;
+    context.stroke();
+    text(label, rect.x + rect.width / 2, pillY + 21, 20, '#3a2410', 'center', 'bold');
   }
 
   /** Pak Seno, drawn 1.5x life size so the character reads at 768 px. The
@@ -348,12 +368,12 @@ function drawCrop(plot, rect, simTime, wilted) {
     context.fillStyle = '#4a3220';
     context.fillRect(x - 12, y + 8 + Math.max(0, step), 9, 20 - Math.max(0, step));
     context.fillRect(x + 3, y + 8 + Math.max(0, -step), 9, 20 - Math.max(0, -step));
-    // Body: green farmer shirt.
-    context.fillStyle = '#3f7d3a';
+    // Body: blue farmer shirt (reference blue).
+    context.fillStyle = '#3a6fd8';
     roundRect(context, x - 17, y - 14 + bob, 34, 26, 8);
     context.fill();
     // Arms.
-    context.fillStyle = '#3f7d3a';
+    context.fillStyle = '#3a6fd8';
     context.fillRect(x - 23, y - 10 + bob, 7, 18);
     context.fillRect(x + 16, y - 10 + bob, 7, 18);
     // Head + caping hat.
@@ -392,14 +412,25 @@ function drawCrop(plot, rect, simTime, wilted) {
       context.closePath();
       context.fill();
     } else if (f.tool === 1) {
-      context.fillStyle = '#c98f3d';
+      // Tugal: a long pointed dibble stick, held down-forward so its tip
+      // touches the soil at the farmer's feet — the planting tool.
+      context.strokeStyle = '#7a5230';
+      context.lineWidth = 5;
       context.beginPath();
-      context.arc(f.facing * 12, -8, 9, 0, Math.PI * 2);
+      context.moveTo(0, 0);
+      context.lineTo(f.facing * 16, 18);
+      context.stroke();
+      context.fillStyle = '#5a3a1e';
+      context.beginPath();
+      context.moveTo(f.facing * 16, 18);
+      context.lineTo(f.facing * 22, 10);
+      context.lineTo(f.facing * 10, 12);
+      context.closePath();
       context.fill();
-      context.fillStyle = '#7fae3f';
-      context.fillRect(f.facing * 12 - 6, -20, 4, 10);
-      context.fillRect(f.facing * 12 + 2, -20, 4, 10);
     } else if (f.tool === 2) {
+      // Gayung: tetesan airnya TIDAK digambar di sini — drawWaterArc di
+      // drawField menggambar busur air dari tangan ke petak yang sedang
+      // dikerjakan, supaya air jatuh tepat di atas tanaman, bukan ke jalan.
       context.fillStyle = '#4aa8dd';
       roundRect(context, f.facing * 2, -18, 20, 16, 4);
       context.fill();
@@ -409,14 +440,6 @@ function drawCrop(plot, rect, simTime, wilted) {
       context.moveTo(f.facing * 20, -12);
       context.lineTo(f.facing * 30, -4);
       context.stroke();
-      if (f.swing > 0) {
-        context.fillStyle = 'rgba(74,168,221,0.8)';
-        for (let i = 0; i < 3; i += 1) {
-          context.beginPath();
-          context.arc(f.facing * (34 + i * 5), 4 + i * 6, 3, 0, Math.PI * 2);
-          context.fill();
-        }
-      }
     } else {
       context.strokeStyle = '#8a8f96';
       context.lineWidth = 4;
@@ -456,10 +479,15 @@ function drawCrop(plot, rect, simTime, wilted) {
     context.fillStyle = PALETTE.panelDark;
     context.fillRect(0, HUD_H - 4, FIELD.width, 4);
     text('KEBUN MUSIM', 16, 28, 24, PALETTE.text, 'left', 'bold');
-    text('Pak Seno', 16, 52, 18, PALETTE.muted, 'left');
-    coinIcon(210, 32, 15);
-    text(`${s.coins}`, 232, 41, 30, PALETTE.text, 'left', 'bold');
-    text('koin', 232 + context.measureText(`${s.coins}`).width + 34, 40, 18, PALETTE.muted, 'left');
+    text('Pak Seno', 16, 54, 20, PALETTE.muted, 'left');
+    // Coins in a yellow pill (reference style): "264 koin", 22px bold.
+    context.font = `bold 22px ${FONT}`;
+    const coinsLabel = `${s.coins} koin`;
+    const coinsPillW = context.measureText(coinsLabel).width + 32;
+    context.fillStyle = PALETTE.gold;
+    roundRect(context, 200, 10, coinsPillW, 40, 20);
+    context.fill();
+    text(coinsLabel, 200 + coinsPillW / 2, 38, 22, PALETTE.text, 'center', 'bold');
     // Centre: day + season + weather.
     const seasonIndex = Math.floor((s.day - 1) / 3);
     const season = SEASONS[seasonIndex];
@@ -472,7 +500,7 @@ function drawCrop(plot, rect, simTime, wilted) {
         context.arc(700 + i * 14, 26, 4, 0, Math.PI * 2);
         context.fill();
       }
-      text('Hujan', 748, 32, 18, PALETTE.water, 'left', 'bold');
+      text('Hujan', 748, 32, 20, PALETTE.water, 'left', 'bold');
     }
     // Day progress sun dial.
     const progress = Math.min(1, s.dayTime / dayLength);
@@ -492,14 +520,14 @@ function drawCrop(plot, rect, simTime, wilted) {
     context.fillStyle = '#d8c49a';
     roundRect(context, 1052, 30, 204, 11, 6);
     context.fill();
-    context.fillStyle = PALETTE.gold;
+    context.fillStyle = PALETTE.green;
     const fillWidth = Math.min(1, s.coins / WIN_COINS) * 204;
     if (fillWidth > 0) {
       roundRect(context, 1052, 30, fillWidth, 11, 6);
       context.fill();
     }
-    text(`Panen: ${totalHarvest}`, 1256, 59, 16, PALETTE.text, 'right');
-    if (muted) text('Suara: mati (M)', 980, 62, 14, PALETTE.muted, 'right');
+    text(`Panen: ${totalHarvest}`, 1256, 59, 20, PALETTE.text, 'right');
+    if (muted) text('Suara: mati (M)', 1000, 62, 20, PALETTE.muted, 'right');
   }
 
   function drawShop(farm) {
@@ -522,9 +550,9 @@ function drawCrop(plot, rect, simTime, wilted) {
       context.lineWidth = 2;
       context.stroke();
       text(upgrade.name, SHOP.x + 18, y + 24, 20, PALETTE.text, 'left', 'bold');
-      text(upgrade.desc, SHOP.x + 18, y + 46, 16, PALETTE.muted, 'left');
+      text(upgrade.desc, SHOP.x + 18, y + 46, 20, PALETTE.muted, 'left');
       if (owned) {
-        text('✓ DIBELI', SHOP.x + 18, y + 74, 16, PALETTE.green, 'left', 'bold');
+        text('✓ DIBELI', SHOP.x + 18, y + 74, 20, PALETTE.green, 'left', 'bold');
         for (let i = 0; i < upgrade.maxLevel; i += 1) {
           context.fillStyle = PALETTE.green;
           context.beginPath();
@@ -533,8 +561,8 @@ function drawCrop(plot, rect, simTime, wilted) {
         }
       } else {
         coinIcon(SHOP.x + 26, y + 68, 9);
-        text(`${cost}`, SHOP.x + 42, y + 74, 18, s.coins >= cost ? PALETTE.text : PALETTE.red, 'left', 'bold');
-        text(`klik beli`, SHOP.x + SHOP.width - 18, y + 74, 15, PALETTE.muted, 'right');
+        text(`${cost}`, SHOP.x + 42, y + 74, 20, s.coins >= cost ? PALETTE.text : PALETTE.red, 'left', 'bold');
+        text(`klik beli`, SHOP.x + SHOP.width - 18, y + 74, 20, PALETTE.muted, 'right');
       }
       y += 100;
     }
@@ -559,10 +587,12 @@ function drawCrop(plot, rect, simTime, wilted) {
       context.lineWidth = selected ? 4 : 2;
       context.stroke();
       text(tool.name, x + TOOL_SLOT.size / 2, y + 30, 20, PALETTE.text, 'center', 'bold');
-      text(`tombol ${tool.key}`, x + TOOL_SLOT.size / 2, y + 54, 16, PALETTE.muted, 'center');
-      text(tool.verb, x + TOOL_SLOT.size / 2, y + 78, 16, selected ? '#8a6a00' : PALETTE.muted, 'center');
+      text(`tombol ${tool.key}`, x + TOOL_SLOT.size / 2, y + 54, 20, PALETTE.muted, 'center');
+      text(tool.verb, x + TOOL_SLOT.size / 2, y + 78, 20, selected ? '#8a6a00' : PALETTE.muted, 'center');
     }
-    // Seeds.
+    // Seeds — reference layout: name on top, "Benih N · Panen N" in the
+    // middle, green price pill "+ N koin" at the bottom. The pill IS the buy
+    // button; the old circular "+" that overlapped the name is gone.
     for (let id = 0; id < CROPS.length; id += 1) {
       const crop = CROPS[id];
       const x = SEED_SLOT.x + id * (SEED_SLOT.width + SEED_SLOT.gap);
@@ -579,39 +609,38 @@ function drawCrop(plot, rect, simTime, wilted) {
       context.beginPath();
       context.arc(x + 16, y + 22, 8, 0, Math.PI * 2);
       context.fill();
-      text(crop.name, x + 30, y + 28, 18, locked ? PALETTE.muted : PALETTE.text, 'left', 'bold');
-      text(`Benih ×${s.seeds[id]}`, x + 14, y + 56, 17, PALETTE.text, 'left');
-      if (locked) text('TERKUNCI', x + SEED_SLOT.width / 2, y + 80, 15, PALETTE.red, 'center', 'bold');
-      else text(`Panen ×${s.harvest[id]}`, x + 14, y + 80, 17, PALETTE.text, 'left');
-      // Buy-one-seed button, with its price tucked inside the card below it —
-      // the price used to crowd the button's edge.
-      context.fillStyle = s.coins >= crop.seedCost && !locked ? PALETTE.green : '#b8ab90';
-      context.beginPath();
-      context.arc(x + SEED_SLOT.width - 18, y + 22, 13, 0, Math.PI * 2);
-      context.fill();
-      text('+', x + SEED_SLOT.width - 18, y + 27, 18, '#fff', 'center', 'bold');
-      text(`${crop.seedCost} koin`, x + SEED_SLOT.width - 10, y + 50, 15, PALETTE.muted, 'right');
+      text(crop.name, x + 30, y + 28, 20, locked ? PALETTE.muted : PALETTE.text, 'left', 'bold');
+      text(`Benih ${s.seeds[id]} · Panen ${s.harvest[id]}`, x + 14, y + 54, 20, PALETTE.text, 'left');
+      if (locked) {
+        text('TERKUNCI', x + SEED_SLOT.width / 2, y + 79, 20, PALETTE.red, 'center', 'bold');
+      } else {
+        const pillX = x + SEED_BUY_PILL.x;
+        const pillY = y + SEED_BUY_PILL.y;
+        context.fillStyle = s.coins >= crop.seedCost ? PALETTE.green : '#b8ab90';
+        roundRect(context, pillX, pillY, SEED_BUY_PILL.width, SEED_BUY_PILL.height, 13);
+        context.fill();
+        text(`+ ${crop.seedCost} koin`, x + SEED_SLOT.width / 2, y + 79, 20, '#fff', 'center', 'bold');
+      }
     }
     // Sell button.
     const totalHarvest = s.harvest[0] + s.harvest[1] + s.harvest[2];
-    const totalValue = s.harvest[0] * CROPS[0].sellPrice + s.harvest[1] * CROPS[1].sellPrice + s.harvest[2] * CROPS[2].sellPrice;
     context.fillStyle = totalHarvest > 0 ? PALETTE.green : '#b8ab90';
     roundRect(context, SELL_BUTTON.x, SELL_BUTTON.y, SELL_BUTTON.width, SELL_BUTTON.height, 10);
     context.fill();
     text('JUAL PANEN (J)', SELL_BUTTON.x + SELL_BUTTON.width / 2, SELL_BUTTON.y + 34, 20, '#fff', 'center', 'bold');
-    text(totalHarvest > 0 ? `${totalHarvest} panen = ${totalValue} koin` : 'Belum ada panen', SELL_BUTTON.x + SELL_BUTTON.width / 2, SELL_BUTTON.y + 62, 16, '#fff', 'center');
-    text('WASD/←→↑↓ gerak · Spasi pakai alat · T tidur · J jual · M suara', FIELD.width / 2, 706, 17, PALETTE.muted, 'center');
+    text(totalHarvest > 0 ? `${totalHarvest} panen siap` : 'Belum ada panen', SELL_BUTTON.x + SELL_BUTTON.width / 2, SELL_BUTTON.y + 62, 20, '#fff', 'center');
+    text('WASD/←→↑↓ gerak · Spasi pakai alat · T tidur · J jual · M suara', FIELD.width / 2, 706, 20, PALETTE.muted, 'center');
   }
 
   function drawMessage(farm) {
     const s = farm.state;
     if (s.messageTime <= 0 || s.message === '') return;
-    context.font = `18px ${FONT}`;
+    context.font = `20px ${FONT}`;
     const width = context.measureText(s.message).width + 32;
     context.fillStyle = 'rgba(58,36,16,0.92)';
-    roundRect(context, FIELD.width / 2 - width / 2, 446, width, 32, 10);
+    roundRect(context, FIELD.width / 2 - width / 2, 444, width, 36, 10);
     context.fill();
-    text(s.message, FIELD.width / 2, 468, 18, '#ffe9a8', 'center');
+    text(s.message, FIELD.width / 2, 470, 20, '#ffe9a8', 'center');
   }
 
   /** What the verb label over the highlighted plot says: the truthful action, so the
@@ -740,6 +769,34 @@ function drawCrop(plot, rect, simTime, wilted) {
     context.fill();
   }
 
+  /** Water flying from the farmer's hand onto the plot he is working: the
+   * arc lands on the crop, so watering always reads as watering the plant —
+   * never the path below it. Only drawn mid-swing with the watering can. */
+  function drawWaterArc(farmer, plot) {
+    const f = farmer.state;
+    const rect = plotRect(plot.index);
+    const handX = f.x + f.facing * 33;
+    const handY = f.y - 9;
+    const targetX = rect.x + rect.width / 2;
+    const targetY = rect.y + rect.height / 2 - 10;
+    context.fillStyle = 'rgba(74,168,221,0.9)';
+    for (let i = 0; i < 4; i += 1) {
+      const t = 0.25 + i * 0.2;
+      const x = handX + (targetX - handX) * t;
+      const y = handY + (targetY - handY) * t - Math.sin(t * Math.PI) * 26;
+      context.beginPath();
+      context.arc(x, y, 3.5, 0, Math.PI * 2);
+      context.fill();
+    }
+    // Splash where the water lands on the plant.
+    context.fillStyle = 'rgba(74,168,221,0.55)';
+    for (const [dx, dy] of [[-12, 4], [0, 8], [12, 4]]) {
+      context.beginPath();
+      context.arc(targetX + dx, targetY + dy, 3, 0, Math.PI * 2);
+      context.fill();
+    }
+  }
+
   function drawField(farm, farmer, simTime, highlightPlot) {
     const season = SEASONS[Math.floor((farm.state.day - 1) / 3)];
     // The season paints the whole field: its sky in the band above the plots,
@@ -759,11 +816,14 @@ function drawCrop(plot, rect, simTime, wilted) {
     }
     drawFarmyard();
     for (const plot of farm.state.plots) {
-      drawPlot(plot, simTime, plot.index === highlightPlot, season);
+      drawPlot(plot, simTime, plot.index === highlightPlot, season, farm.state.day);
     }
     if (isRaining(farm.state.day)) drawRain(simTime);
     if (season.leaves !== null) drawLeaves(simTime, season.leaves);
     drawFarmer(farmer, simTime);
+    if (farmer.state.tool === 2 && farmer.state.swing > 0 && highlightPlot >= 0) {
+      drawWaterArc(farmer, farm.state.plots[highlightPlot]);
+    }
     if (highlightPlot >= 0) {
       drawVerbPill(farm.state.plots[highlightPlot], verbLabelFor(farm, farmer, farm.state.plots[highlightPlot]));
     }
@@ -824,5 +884,5 @@ function drawCrop(plot, rect, simTime, wilted) {
 
   resize();
   window.addEventListener('resize', resize);
-  return { draw, toLogical, TOOL_SLOT, SEED_SLOT, SELL_BUTTON, SHOP };
+  return { draw, toLogical, TOOL_SLOT, SEED_SLOT, SEED_BUY_PILL, SELL_BUTTON, SHOP };
 }
