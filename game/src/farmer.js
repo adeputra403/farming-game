@@ -108,7 +108,8 @@ export function createFarmer() {
 
   /** Try to work `plotIndex` with `tool` through the farm rules; starts the swing.
    * The swing starts at 0.28 and decays in step(); staged screenshots set it
-   * directly — 0.27 is the early pour, when the can is tilted ~34° down. */
+   * directly — 0.27 is the early pour, when the can is tilted ~34° down. The
+   * day-6 cover poses him at plot 2 (a cabai sprout) at 0.27 for the same reason. */
   function useTool(farm, plotIndex, tool) {
     if (state.cooldown > 0 || plotIndex < 0) return 0;
     let events = 0;

@@ -90,8 +90,8 @@ export function createRenderer(canvas) {
  * ~50px, mature ~65-75px — and the three mature crops are told apart at a
  * glance: kangkung is a tall fan of upright blades, tomat is a bush with big
  * round RED fruit, cabai is a bush with long RED pods hanging down. `wilted`
- * (Kemarau, not watered today) makes the leaves hang down in long yellow
- * blades, not just change colour. `shiftX` moves the crop right inside the
+ * (Kemarau, not watered today) makes the plant droop in olive-brown, not
+ * just change colour (see drawWiltedCrop). `shiftX` moves the crop right inside the
  * plot the farmer is standing in, so the plant stays visible beside him.
  */
 function drawCrop(plot, rect, simTime, wilted, shiftX) {
@@ -116,8 +116,9 @@ function drawCrop(plot, rect, simTime, wilted, shiftX) {
   }
   if (stage === 1) {
     // Kecambah: tiga tunas kecil berdaun dua, hijau muda — jelas lebih kecil
-    // dari tahap tumbuh. Layu: daunnya terkulai ke bawah.
-    const sproutLeaf = wilted ? '#d8c94a' : '#a8d94a';
+    // dari tahap tumbuh. Layu: daunnya terkulai ke bawah, palet zaitun
+    // (sama seperti tanaman layu dewasa, bukan kuning terang).
+    const sproutLeaf = wilted ? '#8a7a3a' : '#a8d94a';
     for (let i = -1; i <= 1; i += 1) {
       const px = cx + i * 34 + sway;
       const droop = wilted ? 1 : 0;
@@ -274,40 +275,62 @@ function drawMatureCrop(crop, cx, cy, sway) {
 }
 
 /**
- * Layu (Kemarau, tidak disiram): daun KUNING yang TERKULAI jelas — bilah
- * panjang menekuk ke bawah, bukan hanya berubah warna. Buah matang merah
+ * Layu (Kemarau, tidak disiram): batang MELENGKUNG ke samping lalu daun
+ * MENGGANTUNG ke bawah — bukan kipas tegak seperti pisang. Palet zaitun
+ * kecokelatan dengan garis tepi gelap (bukan kuning terang); 1 daun rontok
+ * tergeletak di tanah; buah layu lebih kecil dan kusam. Buah matang merah
  * tetap terlihat di balik daun layu, jadi tanaman layu tetap terbaca sebagai
- * tomat/cabai yang kehausan, bukan tanaman lain.
+ * tomat/cabai yang kehausan. Tomat matang yang disiram TIDAK lewat sini —
+ * ia digambar hijau tegak oleh drawMatureCrop (pembeda D10: bentuk DAN warna).
  */
 function drawWiltedCrop(crop, stage, cx, cy, sway) {
   const x = cx + sway;
-  const yellow = '#d8c94a';
-  const yellowDark = '#c9b83a';
-  // Batang menekuk.
-  context.strokeStyle = yellowDark;
+  const olive = '#8a7a3a';
+  const oliveDark = '#6f6229';
+  const outline = '#4a3a18';
+  // Batang naik dari tanah lalu melengkung ke samping (quadraticCurveTo).
+  context.strokeStyle = oliveDark;
   context.lineWidth = 4;
   context.beginPath();
   context.moveTo(x, cy + 24);
-  context.quadraticCurveTo(x + 6, cy + 6, x + 10, cy - 6);
+  context.quadraticCurveTo(x + 8, cy - 2, x + 30, cy - 12);
   context.stroke();
-  // Bilah-bilah layu menggantung ke bawah (sumbu panjang hampir vertikal,
-  // ujungnya mengarah ke bawah-luar).
-  const blades = [[-28, -0.65], [-12, -0.4], [2, 0.35], [18, 0.6], [0, 0.1]];
-  blades.forEach(([dx, rot], i) => {
-    leafEllipse(x + dx, cy + 4, 8, 26, rot, i % 2 === 0 ? yellow : yellowDark);
+  // 3 daun menggantung dari ujung batang, ujungnya ke bawah hampir kena
+  // tanah (pusat daun cy+6, setengah panjang 22px -> ujung cy+28, tepat
+  // di bawah garis tanah cy+24).
+  const leaves = [[22, -0.25], [32, 0.05], [42, 0.3]];
+  leaves.forEach(([dx, rot], i) => {
+    context.fillStyle = i % 2 === 0 ? olive : oliveDark;
+    context.beginPath();
+    context.ellipse(x + dx, cy + 6, 7, 22, rot, 0, Math.PI * 2);
+    context.fill();
+    context.strokeStyle = outline;
+    context.lineWidth = 2;
+    context.stroke();
   });
+  // 1 daun rontok tergeletak di tanah.
+  context.fillStyle = oliveDark;
+  context.beginPath();
+  context.ellipse(x - 34, cy + 20, 14, 5, 0.15, 0, Math.PI * 2);
+  context.fill();
+  context.strokeStyle = outline;
+  context.lineWidth = 2;
+  context.stroke();
+  // Buah layu: lebih kecil dan kusam dari buah matang (tomat r7 kusam,
+  // cabai 5x11 kusam — bukan merah terang r10/r12/r15).
   if (stage === 3 && crop.id !== 0) {
-    context.fillStyle = crop.colour;
     if (crop.id === 1) {
+      context.fillStyle = '#a83c28';
       for (const [dx, dy] of [[-20, -8], [8, -14], [22, 2]]) {
         context.beginPath();
-        context.arc(x + dx, cy + dy, 10, 0, Math.PI * 2);
+        context.arc(x + dx, cy + dy, 7, 0, Math.PI * 2);
         context.fill();
       }
     } else {
+      context.fillStyle = '#a02818';
       for (const [dx, dy, rot] of [[-22, 6, 0.15], [0, 12, -0.1], [22, 4, -0.15]]) {
         context.beginPath();
-        context.ellipse(x + dx, cy + dy, 6, 14, rot, 0, Math.PI * 2);
+        context.ellipse(x + dx, cy + dy, 5, 11, rot, 0, Math.PI * 2);
         context.fill();
       }
     }
@@ -655,9 +678,20 @@ function drawWiltedCrop(crop, stage, cx, cy, sway) {
           context.fill();
         }
       } else {
+        // Harga rata kiri, label aksi rata kanan di tepi kartu — jarak
+        // keduanya diukur dengan measureText; bila < 12px, label disingkat
+        // jadi "beli" supaya tidak pernah bertabrakan.
+        const priceText = `${cost}`;
+        const priceX = SHOP.x + 42;
+        const actionRight = SHOP.x + SHOP.width - 18;
+        context.font = `bold 20px ${FONT}`;
+        const priceEnd = priceX + context.measureText(priceText).width;
+        context.font = `20px ${FONT}`;
+        let action = 'klik beli';
+        if (actionRight - context.measureText(action).width - priceEnd < 12) action = 'beli';
         coinIcon(SHOP.x + 26, y + 76, 9);
-        text(`${cost}`, SHOP.x + 42, y + 82, 20, s.coins >= cost ? PALETTE.text : PALETTE.red, 'left', 'bold');
-        text(`klik beli`, SHOP.x + SHOP.width - 18, y + 82, 20, PALETTE.muted, 'right');
+        text(priceText, priceX, y + 82, 20, s.coins >= cost ? PALETTE.text : PALETTE.red, 'left', 'bold');
+        text(action, actionRight, y + 82, 20, PALETTE.muted, 'right');
       }
       y += 100;
     }

@@ -35,7 +35,9 @@ export const REACH = 210;
  * Growth stages: 0 seed dots, 1 sprout, 2 growing, 3 ready to harvest. The
  * thresholds are low on purpose: a crop must actually pass through the
  * half-grown stage in real play (a watered tomat is at 1/3 after one day,
- * 2/3 after two), so every stage is visible in the screenshots.
+ * 2/3 after two), so every stage is visible in the screenshots. The day-6
+ * cover leans on them: a cabai planted on day 5 sits at exactly 0.25
+ * (sprout) while the day-2 cabai is already mature.
  */
 export const STAGE_SPROUT = 0.25;
 export const STAGE_GROWING = 0.5;

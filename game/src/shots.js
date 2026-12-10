@@ -2,7 +2,7 @@
 // real rules forward from a fresh farm — tilling, planting, watering, harvesting and
 // selling through the same functions the player uses — so the frame is what a short
 // game really looks like, and the same seed always gives the same frame.
-// Shot order (redirect Kyrito 17:45 WIB): (1) day 5 Pancaroba watering = cover,
+// Shot order (redirect Kyrito 17:45 WIB): (1) day 6 Pancaroba watering = cover,
 // (2) day 2 Hujan planting, (3) day 8 Kemarau watering a wilted plant,
 // (4) day 10 Tuai harvesting cabai.
 import { CROPS, TOOL_SEED, TOOL_SICKLE, TOOL_WATER, UPGRADES } from './config.js';
@@ -40,28 +40,29 @@ function waterAllDry(farm) {
 }
 
 /**
- * The cover: day 5 of the Pancaroba season, all 12 plots open and filled, three
- * crops in all four growth stages. The five days are played with the real rules,
- * and the money is the binding constraint — the script below is the best honest
- * route the probe in hidden_files/probe-cover-v14c.mjs found:
+ * The cover: day 6 of the Pancaroba season, all 12 plots open and filled,
+ * three crops MATURE (kangkung, tomat, cabai) plus all four growth stages.
+ * The six days are played with the real rules, and the money is the binding
+ * constraint — the script below is the best honest route the probe in
+ * hidden_files/probe-cover-v15.mjs found (V7, verified):
  *
  * Day 1 (Hujan): till 6 plots, plant kangkung in all 6 (the starting seeds).
  * Day 2: harvest 6 kangkung (+150), buy land level 1 + the chili upgrade,
  *   plant cabai in plot 0 (the earliest chili the rules allow), till 6-8,
  *   plant kangkung 6-8. Day 3: harvest 3 kangkung (+75), plant tomat 1-2
  *   + kangkung 3-8. Day 4 (Pancaroba): harvest the kangkung in plots 3-6
- *   (+100) — plots 7-8 stay standing, so two mature plants show on day 5 —
- *   buy land level 2, till 9-11, plant kangkung 3-6, tomat 9 (an owned seed),
- *   kangkung 10, cabai 11. Day 5 morning: harvest the two ripe tomat, sell,
- *   replant with kangkung, buy one spare kangkung seed.
+ *   (+100) — plots 7-8 stay standing — buy land level 2, till 9-11,
+ *   plant kangkung 3-6, tomat 9 (an owned seed), kangkung 10, cabai 11.
+ * Day 5 morning: harvest the ripe tomat in plot 2 only, sell, plant cabai
+ *   there (a sprout by day 6); tomat 1 stays standing, ripe. Day 6 morning:
+ *   harvest the ripe kangkung in plots 3-5, sell, replant with kangkung
+ *   (fresh seeds, stage 0).
  *
- * Day-5 field (verified by the probe): plot 0 cabai growing (0.75), plots
- * 1-2 kangkung seed, plots 3-6 kangkung growing, plots 7-8 kangkung mature,
- * plot 9 tomat growing, plot 10 kangkung growing, plot 11 cabai sprout;
- * coins 80, seeds [1,3,0], harvest [0,0,0]. A mature cabai on day 5 is
- * impossible under the real rules (the earliest chili is planted day 2 and
- * needs 4 days, so it is mature on day 6 at the earliest). The farmer waters
- * the cabai sprout in plot 11.
+ * Day-6 field (verified by the probe): plot 0 cabai mature, plot 1 tomat
+ * mature, plot 2 cabai sprout, plots 3-5 kangkung seed, plots 6-8 kangkung
+ * mature, plot 9 tomat mature, plot 10 kangkung mature, plot 11 cabai
+ * growing; coins 98, seeds [0,3,0], harvest [0,0,0]. The farmer waters
+ * the cabai sprout in plot 2.
  */
 function stageCover(farm, farmer) {
   // Day 1 (Hujan): till 6 plots, plant kangkung in all of them, water.
@@ -101,7 +102,7 @@ function stageCover(farm, farmer) {
   waterAllDry(farm);
   farm.endDay();
   // Day 4 (Pancaroba): harvest the kangkung in plots 3-6 only — plots 7-8
-  // stay standing, so two mature plants show on day 5 — sell, buy land
+  // stay standing, so two mature plants show on day 6 — sell, buy land
   // level 2, till 9-11, plant kangkung 3-6, tomat 9 (an owned seed),
   // kangkung 10, cabai 11, water.
   for (let index = 3; index < 7; index += 1) farm.harvestPlot(index);
@@ -120,24 +121,32 @@ function stageCover(farm, farmer) {
   farm.plantPlot(11);
   waterAllDry(farm);
   farm.endDay();
-  // Day 5 morning: harvest the two ripe tomat, sell them, replant with
-  // kangkung, and buy one spare kangkung seed. The cover then shows 80
-  // coins (bar ~9%), 12 filled plots, 3 crops, 4 stages, 2 mature plants,
-  // and cabai at two stages (growing in plot 0, sprout in plot 11).
-  for (let index = 1; index < 3; index += 1) farm.harvestPlot(index);
+  // Day 5 morning: harvest the ripe tomat in plot 2 only, sell, plant
+  // cabai there (a sprout by day 6); tomat 1 stays standing, ripe. Water.
+  farm.harvestPlot(2);
+  farm.sellHarvest();
+  farm.state.selectedSeed = 2;
+  farm.buySeed(2);
+  farm.plantPlot(2);
+  waterAllDry(farm);
+  farm.endDay();
+  // Day 6 morning: harvest the ripe kangkung in plots 3-5, sell, replant
+  // with kangkung (fresh seeds). The cover then shows 98 coins (bar
+  // ~11%), 12 filled plots, 3 crops, 4 stages, and 7 mature plants —
+  // cabai, tomat, and kangkung all ripe at once.
+  for (let index = 3; index < 6; index += 1) farm.harvestPlot(index);
   farm.sellHarvest();
   farm.state.selectedSeed = 0;
-  for (let index = 1; index < 3; index += 1) { farm.buySeed(0); farm.plantPlot(index); }
-  farm.buySeed(0);
+  for (let index = 3; index < 6; index += 1) { farm.buySeed(0); farm.plantPlot(index); }
   farm.state.selectedSeed = 0;
   farm.state.dayTime = 15;
   farm.state.messageTime = 0;
   farm.state.message = '';
-  // The farmer waters the cabai sprout in plot 11, at its left edge.
+  // The farmer waters the cabai sprout in plot 2, at its left edge.
   // Swing 0.27 (early pour): the can points ~34° down, so the spout sits
   // above the sprout and the stream falls onto it — at 0.14 the can points
   // straight down and the spout is already at the soil.
-  poseFarmer(farmer, 11, TOOL_WATER);
+  poseFarmer(farmer, 2, TOOL_WATER);
   farmer.state.swing = 0.27;
   return { screen: SCREEN_PLAY, best: 0 };
 }

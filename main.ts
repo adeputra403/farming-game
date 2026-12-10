@@ -7,7 +7,7 @@
 // This entry is Kebun Musim, an original Indonesian seasonal farming game: till plots, plant
 // kangkung/tomat/cabai, water daily, harvest, sell, buy upgrades, and reach 900 coins before
 // 12 days and 4 seasons run out. Its 4 screenshots are real renders of its own code, in
-// order: day 5 Pancaroba watering (cover), day 2 Hujan planting, day 8 Kemarau watering a
+// order: day 6 Pancaroba watering (cover), day 2 Hujan planting, day 8 Kemarau watering a
 // wilted plant, day 10 Tuai harvesting cabai. v1.3 redrew the crop sprites so the
 // four growth stages and the three mature crops read at a glance (kangkung fan,
 // tomat red fruit, cabai hanging pods; wilted leaves droop), and the farmer now
@@ -16,7 +16,11 @@
 // on day 5 is impossible under the real rules, so the cover shows a growing
 // cabai instead), the water now pours down from the can's mouth onto the plant,
 // the farmer stands at the plot's left edge so the crop stays fully visible,
-// and the HUD spacing is fixed.
+// and the HUD spacing is fixed. v1.5 (Kyrito's 3 micro-fixes): the cover moved
+// to day 6 so kangkung, tomat, AND cabai are all mature at once (98 coins from
+// the same honest route played one day further), wilted plants are redrawn
+// olive-brown and drooping instead of upright yellow, and the shop measures
+// its price/action gap so "klik beli" never collides with the price.
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
