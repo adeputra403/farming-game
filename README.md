@@ -17,8 +17,11 @@ sebelum empat musim berganti untuk membayar sewa lahan musim kemarau.
   **Cabai** (paling mahal, suka Kemarau — benihnya harus dibuka dulu di toko).
 - 4 musim × 3 hari = **12 hari**. Hujan menyiram semua petak gratis; tanaman
   yang cocok dengan musimnya tumbuh 2× lebih cepat; tanaman yang tidak disiram
-  di Kemarau menjadi **layu** (daun kuning terkulai) dan tumbuh setengah —
-  disiram, ia pulih.
+  di Kemarau menjadi **layu** (daun terkulai, buah tetap menempel di tangkai)
+  dan tumbuh setengah — disiram, ia pulih.
+- **Kandang ayam** di bawah lahan: 3 ayam bertelur 2 butir tiap pagi. Klik
+  kandang untuk mengambil telur satu per satu (hitungan "Telur" di HUD), lalu jual dengan
+  tombol **J** bersama panen — telur 15 koin per butir.
 - Target: **900 koin** di akhir hari ke-12. Beli upgrade di toko: Buka Lahan
   (+3 petak), Cangkul Baja (kerja 2× lebih cepat), Benih Cabai.
 - Tanaman terbaca dari bentuknya: kangkung matang rumpun daun tinggi, tomat
@@ -34,7 +37,8 @@ sebelum empat musim berganti untuk membayar sewa lahan musim kemarau.
 | 1–4 | Pilih alat (Cangkul, Tugal, Gayung, Sabit) |
 | Z / X / C | Pilih benih (Kangkung, Tomat, Cabai) |
 | Spasi / klik petak | Pakai alat di petak terdekat |
-| J | Jual semua panen |
+| J | Jual semua panen + telur |
+| Klik kandang | Ambil 1 telur dari sarang |
 | T | Tidur (akhiri hari) |
 | P / Esc | Jeda |
 | M | Suara mati/nyala |

@@ -22,6 +22,16 @@ export const WIN_COINS = 900;
 export const PLOTS = { cols: 6, rows: 2, x: 40, y: 92, width: 160, height: 148, gapX: 16, gapY: 50 };
 export const OPEN_PLOTS = 6;
 
+/** The chicken coop: 3 hens in the farmyard band below the field. Two eggs are
+ * laid in the nest each morning (at most 3 waiting); click the coop to collect
+ * ONE egg per click, and J sells them together with the harvest at 15 coins
+ * each. One egg per click (not all at once) means a screenshot can show both
+ * a collected egg in the inventory AND an egg still waiting in the nest. */
+export const EGG_PRICE = 15;
+export const EGGS_LAID_PER_DAY = 2;
+export const EGG_NEST_MAX = 3;
+export const COOP = { x: 470, y: 458, width: 410, height: 102 };
+
 /** The farmer: Pak Seno, walking between the plots (drawn 1.5x life size).
  * Staged screenshots pose him at the plot's left edge, high enough that his
  * hand and watering can sit above the crop (see shots.js), so the crop —

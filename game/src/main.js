@@ -7,7 +7,7 @@
 // for a screenshot.
 import { BEST_KEY, CROPS, DAY_SECONDS, REACH, STEP, TOOLS, UPGRADES, WIN_COINS } from './config.js';
 import { createRandom } from './random.js';
-import { createFarm, EVENT_DAY, EVENT_ERROR, EVENT_HARVEST, EVENT_OVER, EVENT_PLANT, EVENT_SEASON, EVENT_SELL, EVENT_TILL, EVENT_UPGRADE, EVENT_WATER, plotRect } from './farm.js';
+import { createFarm, EVENT_DAY, EVENT_EGG, EVENT_ERROR, EVENT_HARVEST, EVENT_OVER, EVENT_PLANT, EVENT_SEASON, EVENT_SELL, EVENT_TILL, EVENT_UPGRADE, EVENT_WATER, plotRect } from './farm.js';
 import { createFarmer } from './farmer.js';
 import { ACTION_CONFIRM, ACTION_MUTE, ACTION_PAUSE, ACTION_SELL, ACTION_SLEEP, createInput } from './input.js';
 import { createAudio } from './audio.js';
@@ -50,6 +50,7 @@ function soundFor(events) {
   if (events & EVENT_ERROR) audio.playError();
   else if (events & EVENT_SELL) audio.playCoin();
   else if (events & EVENT_HARVEST) audio.playHarvest();
+  else if (events & EVENT_EGG) audio.playHarvest();
   else if (events & EVENT_WATER) audio.playWater();
   else if (events & EVENT_PLANT) audio.playPlant();
   else if (events & EVENT_TILL) audio.playTill();
@@ -176,6 +177,12 @@ function runGame() {
     const sell = renderer.SELL_BUTTON;
     if (x >= sell.x && x <= sell.x + sell.width && y >= sell.y && y <= sell.y + sell.height) {
       soundFor(farm.sellHarvest());
+      return;
+    }
+    // Chicken coop: click it to collect the eggs waiting in the nest.
+    const coop = renderer.COOP;
+    if (x >= coop.x && x <= coop.x + coop.width && y >= coop.y && y <= coop.y + coop.height) {
+      soundFor(farm.collectEggs());
       return;
     }
     // A plot: walk to it and work it on arrival (or at once, if already close).

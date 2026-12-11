@@ -2,7 +2,7 @@
 // state, no drawing and no browser in it. step() advances one fixed step and returns
 // what happened as bit flags, so the caller can react (sound, announcements) without
 // the farm knowing about screens or sound.
-import { CROPS, DAY_SECONDS, OPEN_PLOTS, PLOTS, SEASONS, STAGE_GROWING, STAGE_SPROUT, START_COINS, TOTAL_DAYS, UPGRADES, WIN_COINS } from './config.js';
+import { COOP, CROPS, DAY_SECONDS, EGGS_LAID_PER_DAY, EGG_NEST_MAX, EGG_PRICE, OPEN_PLOTS, PLOTS, SEASONS, STAGE_GROWING, STAGE_SPROUT, START_COINS, TOTAL_DAYS, UPGRADES, WIN_COINS } from './config.js';
 import { isRaining, seasonGrowthMultiplier, seasonOfDay } from './seasons.js';
 
 export const EVENT_PLANT = 1;
@@ -15,6 +15,7 @@ export const EVENT_SEASON = 64;
 export const EVENT_OVER = 128;
 export const EVENT_ERROR = 256;
 export const EVENT_TILL = 512;
+export const EVENT_EGG = 1024;
 
 /** Where a plot sits on the field, in logical pixels. */
 export function plotRect(index) {
@@ -65,6 +66,8 @@ export function createFarm(random) {
     won: false,
     seeds: [6, 4, 0],
     harvest: [0, 0, 0],
+    eggs: 0,
+    eggsInCoop: 0,
     selectedSeed: 0,
     upgrades: { land: 0, hoe: 0, chili: 0 },
     harvestedTotal: 0,
@@ -89,6 +92,8 @@ export function createFarm(random) {
     state.won = false;
     state.seeds = [6, 4, 0];
     state.harvest = [0, 0, 0];
+    state.eggs = 0;
+    state.eggsInCoop = 0;
     state.selectedSeed = 0;
     state.upgrades = { land: 0, hoe: 0, chili: 0 };
     state.harvestedTotal = 0;
@@ -166,11 +171,29 @@ export function createFarm(random) {
       count += state.harvest[id];
       state.harvest[id] = 0;
     }
+    // Eggs sell together with the harvest (J): the same button, the same trip
+    // to market — the egg count is part of the sale message when there is any.
+    const eggsSold = state.eggs;
+    if (eggsSold > 0) {
+      earned += eggsSold * EGG_PRICE;
+      count += eggsSold;
+      state.eggs = 0;
+    }
     if (count === 0) { say('Belum ada panen untuk dijual.'); return EVENT_ERROR; }
     state.coins += earned;
     state.soldTotal += earned;
-    say(`Terjual ${count} panen — dapat ${earned} koin!`);
+    say(eggsSold > 0 ? `Terjual ${count} panen + telur — dapat ${earned} koin!` : `Terjual ${count} panen — dapat ${earned} koin!`);
     return EVENT_SELL;
+  }
+
+  /** Collect ONE egg from the coop nest into the egg inventory (one per
+   * click, so the player picks the eggs up one by one). */
+  function collectEggs() {
+    if (state.eggsInCoop <= 0) { say('Belum ada telur di kandang.'); return EVENT_ERROR; }
+    state.eggs += 1;
+    state.eggsInCoop -= 1;
+    say('Mengambil 1 telur dari kandang!');
+    return EVENT_EGG;
   }
 
   function buySeed(cropId) {
@@ -226,12 +249,16 @@ export function createFarm(random) {
     return events;
   }
 
-  /** End the day: crops grow, the season may turn, the game may end. */
+  /** End the day: crops grow, the hens lay one egg, the season may turn, the game may end. */
   function endDay() {
     if (state.over) return EVENT_ERROR;
     let events = EVENT_DAY;
     const seasonBefore = Math.floor((state.day - 1) / 3);
     growOneDay();
+    // The 3 hens lay two eggs a morning into the nest (at most 3 waiting) —
+    // a real rule, not a staged prop: the nest count in the coop drawing
+    // comes from this same number.
+    if (state.eggsInCoop < EGG_NEST_MAX) state.eggsInCoop = Math.min(EGG_NEST_MAX, state.eggsInCoop + EGGS_LAID_PER_DAY);
     state.day += 1;
     state.dayTime = 0;
     if (state.day > TOTAL_DAYS) {
@@ -282,6 +309,8 @@ export function createFarm(random) {
       won: state.won,
       seeds: state.seeds.slice(),
       harvest: state.harvest.slice(),
+      eggs: state.eggs,
+      eggsInCoop: state.eggsInCoop,
       plots: plots.map((p) => ({ locked: p.locked, tilled: p.tilled, crop: p.crop === null ? null : { type: p.crop.type, growth: Math.round(p.crop.growth * 100) / 100 }, watered: p.watered })),
       upgrades: { ...state.upgrades },
       harvestedTotal: state.harvestedTotal,
@@ -294,7 +323,7 @@ export function createFarm(random) {
   reset();
   return {
     state, reset, step, endDay, tillPlot, plantPlot, waterPlot, harvestPlot,
-    sellHarvest, buySeed, buyUpgrade, upgradeCost, growthStage, isReady,
+    sellHarvest, collectEggs, buySeed, buyUpgrade, upgradeCost, growthStage, isReady,
     cropOf, openPlotCount, readyCount, summary, say,
   };
 }

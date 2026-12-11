@@ -20,7 +20,15 @@
 // to day 6 so kangkung, tomat, AND cabai are all mature at once (98 coins from
 // the same honest route played one day further), wilted plants are redrawn
 // olive-brown and drooping instead of upright yellow, and the shop measures
-// its price/action gap so "klik beli" never collides with the price.
+// its price/action gap so "klik beli" never collides with the price. v2: the
+// farmyard below the field now holds a chicken coop with 3 hens — two eggs
+// are laid each morning, the player clicks the coop to collect one egg per
+// click (the HUD counts them as "Telur") and J sells them at 15 coins each
+// with the harvest;
+// wilted plants are redrawn so each crop keeps its own drooping shape with
+// the fruit still on its stalk, every crop gets a ground shadow, an outline
+// and a small size variation, and all four screenshots keep a real unsold
+// harvest (shots 2 and 4 refill their empty plots with real planting).
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:

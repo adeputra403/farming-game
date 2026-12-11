@@ -39,6 +39,18 @@ function waterAllDry(farm) {
   }
 }
 
+/** Take `count` eggs from the coop, one click each (collectEggs takes one egg
+ * per call). Staging takes fewer than the nest holds, so one egg stays visible
+ * in the nest while the inventory still counts the collected ones. */
+function takeEggs(farm, count) {
+  for (let i = 0; i < count; i += 1) farm.collectEggs();
+}
+
+/** Take every egg waiting in the coop (the autopilot's morning routine). */
+function takeAllEggs(farm) {
+  while ((farm.collectEggs() & 256) === 0) { /* one egg per click, until empty */ }
+}
+
 /**
  * The cover: day 6 of the Pancaroba season, all 12 plots open and filled,
  * three crops MATURE (kangkung, tomat, cabai) plus all four growth stages.
@@ -62,7 +74,9 @@ function waterAllDry(farm) {
  * mature, plot 2 cabai sprout, plots 3-5 kangkung seed, plots 6-8 kangkung
  * mature, plot 9 tomat mature, plot 10 kangkung mature, plot 11 cabai
  * growing; coins 98, seeds [0,3,0], harvest [0,0,0]. The farmer waters
- * the cabai sprout in plot 2.
+ * the cabai sprout in plot 2. v2 adds: harvest plots 6-7 as well (kept
+ * unsold, replanted with fresh kangkung) and collects the coop eggs, so
+ * the cover reads 88 coins, Panen 2, Telur 2 (1 egg left in the nest).
  */
 function stageCover(farm, farmer) {
   // Day 1 (Hujan): till 6 plots, plant kangkung in all of them, water.
@@ -131,13 +145,21 @@ function stageCover(farm, farmer) {
   waterAllDry(farm);
   farm.endDay();
   // Day 6 morning: harvest the ripe kangkung in plots 3-5, sell, replant
-  // with kangkung (fresh seeds). The cover then shows 98 coins (bar
-  // ~11%), 12 filled plots, 3 crops, 4 stages, and 7 mature plants —
-  // cabai, tomat, and kangkung all ripe at once.
+  // with kangkung (fresh seeds). The cover then shows 12 filled plots,
+  // 3 crops, 4 stages, and 7 mature plants — cabai, tomat, and kangkung
+  // all ripe at once (before the v2 harvest below takes two of them).
   for (let index = 3; index < 6; index += 1) farm.harvestPlot(index);
   farm.sellHarvest();
   farm.state.selectedSeed = 0;
   for (let index = 3; index < 6; index += 1) { farm.buySeed(0); farm.plantPlot(index); }
+  // v2: keep a real harvest visible instead of selling everything — harvest
+  // two more ripe kangkung (plots 6-7) and leave them unsold, then replant
+  // those plots with fresh kangkung so all 12 plots stay filled. Take 2 of
+  // the 3 nest eggs, so the HUD reads Panen 2 · Telur 2 and 1 egg stays
+  // visible in the nest.
+  for (let index = 6; index < 8; index += 1) farm.harvestPlot(index);
+  for (let index = 6; index < 8; index += 1) { farm.buySeed(0); farm.plantPlot(index); }
+  takeEggs(farm, 2);
   farm.state.selectedSeed = 0;
   farm.state.dayTime = 15;
   farm.state.messageTime = 0;
@@ -153,11 +175,15 @@ function stageCover(farm, farmer) {
 
 /**
  * Planting: day 2 of the Hujan season. Day 1 planted kangkung 0-2 and tomat
- * 3-5. This morning one kangkung is harvested and sold, land level 1 is
- * bought and tilled, and kangkung + tomat are planted in the new plots — so
- * the field shows ripe kangkung, tomat sprouts, fresh seeds, one empty tilled
- * plot, and three locked plots at the real 140-koin price. The farmer holds
- * the tugal in the empty plot 0, about to plant kangkung.
+ * 3-5. This morning one kangkung is harvested and sold (so land level 1 can
+ * be bought), plots 6-8 are tilled and planted, and the harvested plot 0 is
+ * replanted with kangkung — the empty plot filled by a real planting action.
+ * Then one more ripe kangkung (plot 1) is harvested and KEPT unsold, so the
+ * HUD reads Panen 1, and the coop egg laid overnight is collected (Telur 1).
+ * The field shows ripe kangkung, tomat sprouts, fresh seeds, one empty
+ * tilled plot (plot 1, just harvested), and three locked plots at the real
+ * 140-koin price. The farmer holds the tugal in the empty plot 1, about to
+ * plant kangkung there. Coins end at 5 — honest, after buying the land.
  */
 function stagePlant(farm, farmer) {
   // Day 1 (Hujan): till 6 plots, plant kangkung 0-2 + tomat 3-5, water.
@@ -169,7 +195,7 @@ function stagePlant(farm, farmer) {
   waterAllDry(farm);
   farm.endDay();
   // Day 2 morning: harvest one ripe kangkung, sell, buy land level 1, till
-  // 6-8, plant kangkung 6-7 + tomat 8.
+  // 6-8, plant kangkung 6-7 + tomat 8, replant the harvested plot 0.
   farm.harvestPlot(0);
   farm.sellHarvest();
   farm.buyUpgrade('land');
@@ -180,17 +206,27 @@ function stagePlant(farm, farmer) {
   farm.state.selectedSeed = 1;
   farm.plantPlot(8);
   farm.state.selectedSeed = 0;
+  farm.plantPlot(0);
+  // v2: harvest one more ripe kangkung and keep it (Panen 1), take 1 of the
+  // 2 overnight coop eggs (Telur 1, 1 egg stays visible in the nest). Plot 1
+  // stays empty-tilled: the farmer stands in it with the tugal, about to plant.
+  farm.harvestPlot(1);
+  takeEggs(farm, 1);
+  farm.state.selectedSeed = 0;
   farm.state.dayTime = 12;
   farm.state.messageTime = 0;
-  poseFarmer(farmer, 0, TOOL_SEED);
+  farm.state.message = '';
+  poseFarmer(farmer, 1, TOOL_SEED);
   return { screen: SCREEN_PLAY, best: farm.state.coins };
 }
 
-/** One full day the way a sensible player plays it: harvest, sell, upgrade, till, plant, water. */
+/** One full day the way a sensible player plays it: harvest, collect the
+ * coop eggs, sell, upgrade, till, plant, water. */
 function autopilotDay(farm) {
   for (let index = 0; index < farm.state.plots.length; index += 1) {
     if (farm.isReady(farm.state.plots[index])) farm.harvestPlot(index);
   }
+  takeAllEggs(farm);
   farm.sellHarvest();
   for (const id of ['land', 'chili', 'hoe']) {
     const upgrade = UPGRADES.find((u) => u.id === id);
@@ -233,11 +269,17 @@ function playDays(farm, days) {
 }
 
 /** Harvest the ripe plots but keep the first four standing, and do not sell yet:
- * the inventory and the sell button then show a real harvest waiting to be sold. */
-function harvestMostReady(farm) {
+ * the inventory and the sell button then show a real harvest waiting to be sold.
+ * `protectedIdx` are ripe plots that stay standing even past the first four
+ * (the drought shot protects its two watered green tomats). */
+function harvestMostReady(farm, protectedIdx) {
+  const keep = new Set(protectedIdx || []);
   let kept = 0;
   for (let index = 0; index < farm.state.plots.length; index += 1) {
     if (!farm.isReady(farm.state.plots[index])) continue;
+    // Protected plots count toward the four kept standing — otherwise a
+    // protected plot plus four more ready ones leaves nothing to harvest.
+    if (keep.has(index)) { kept += 1; continue; }
     if (kept < 4) {
       kept += 1;
       continue;
@@ -249,19 +291,55 @@ function harvestMostReady(farm) {
   }
 }
 
+/** Replant every empty unlocked tilled plot with a real planting action
+ * (season order, buying seed when needed) — the emptied plot filled by the
+ * game, not by editing the picture. */
+function replantEmptyPlots(farm) {
+  const seasonIndex = Math.floor((farm.state.day - 1) / 3);
+  const order = seasonIndex === 0 ? [0, 1, 2] : seasonIndex === 1 ? [1, 0, 2] : seasonIndex === 2 ? [2, 0, 1] : [0, 1, 2];
+  for (let index = 0; index < farm.state.plots.length; index += 1) {
+    const plot = farm.state.plots[index];
+    if (plot.locked || !plot.tilled || plot.crop !== null) continue;
+    for (const cropId of order) {
+      if (cropId === 2 && farm.state.upgrades.chili === 0) continue;
+      farm.state.selectedSeed = cropId;
+      if (farm.state.seeds[cropId] > 0) { farm.plantPlot(index); break; }
+      if (farm.state.coins >= CROPS[cropId].seedCost + 5) { farm.buySeed(cropId); farm.plantPlot(index); break; }
+    }
+  }
+}
+
 /** The drought: day 8, the Kemarau season. The autopilot has played seven days,
  * so the morning's crops are all unwatered — cracked soil, wilted leaves (the
  * wilt rule: unwatered in Kemarau), an orange sky. Two ripe tomato plots (0
  * and 5) are watered this morning, so they stay green and mature while the
  * rest of the field stays wilted yellow — the contrast is shape as well as
- * colour (upright green leaves vs drooping yellow blades). The farmer stands
- * inside a wilted growing cabai's plot, mid-swing with the watering can, water
+ * colour (upright green leaves vs drooping yellow blades). The two green
+ * tomats are picked from the field as it actually stands (the egg income
+ * shifted the autopilot's planting pattern, so the ripe tomats are no longer
+ * always plots 0 and 5). v2: a real harvest is kept unsold (the ripe plots
+ * beyond the first four + the two protected tomats) and the coop egg is
+ * collected, so the HUD reads Panen N · Telur 1. The farmer stands inside a
+ * wilted growing cabai's plot, mid-swing with the watering can, water
  * falling on it. No opening banner here: it only belongs to day 1. */
 function stageDrought(farm, farmer) {
   playDays(farm, 7);
-  // D10: water two ripe tomato plots so they stay green and mature.
-  farm.waterPlot(0);
-  farm.waterPlot(5);
+  // D10 (v2, dynamic): find the ripe tomat plots as they actually stand and
+  // protect the first two from the harvest, then water them so they stay
+  // green and mature while the rest of the field stays wilted.
+  const green = [];
+  for (let index = 0; index < farm.state.plots.length; index += 1) {
+    const plot = farm.state.plots[index];
+    if (plot.crop !== null && plot.crop.type === 1 && plot.crop.growth >= 1) green.push(index);
+  }
+  const protect = green.slice(0, 2);
+  // v2: keep a real harvest visible — harvest the ripe plots beyond the
+  // first four, protecting the two green tomats from the harvest — then
+  // replant the emptied plots right away, so the field stays full.
+  harvestMostReady(farm, protect);
+  replantEmptyPlots(farm);
+  for (const index of protect) farm.waterPlot(index);
+  takeEggs(farm, 1);
   farm.state.dayTime = 20;
   farm.state.messageTime = 0;
   farm.state.message = '';
@@ -283,10 +361,19 @@ function stageDrought(farm, farmer) {
   return { screen: SCREEN_PLAY, best: farm.state.coins };
 }
 
-/** Late game: day 10, the Tuai season — a field full of ripe crops and a big harvest. */
+/** Late game: day 10, the Tuai season — a field full of ripe crops and a big harvest.
+ * v2: the plots emptied by the harvest are replanted right away with real
+ * planting actions (season order, buying seed when needed), so no plot is
+ * left empty — the empty plot filled by a real action — and the coop egg is
+ * collected. The HUD keeps the unsold harvest (Panen N · Telur 1). */
 function stageHarvest(farm, farmer) {
   playDays(farm, 9);
   harvestMostReady(farm);
+  // Replant every emptied tilled plot with a real plant action.
+  replantEmptyPlots(farm);
+  farm.collectEggs();
+  farm.state.messageTime = 0;
+  farm.state.message = '';
   farm.state.dayTime = 12;
   let ready = -1;
   for (let index = 0; index < farm.state.plots.length; index += 1) {

@@ -2,7 +2,7 @@
 // playfield is scaled to fit the window and centred, the margin filled with the
 // backdrop colour. Warm flat colours, big canvas text for the HUD and the panels, so
 // every number stays readable when the screenshot is shrunk to 768 px.
-import { CROPS, FIELD, FONT, OPEN_PLOTS, PALETTE, PLOTS, SEASONS, TOOLS, TOTAL_DAYS, UPGRADES, WIN_COINS } from './config.js';
+import { COOP, CROPS, FIELD, FONT, OPEN_PLOTS, PALETTE, PLOTS, SEASONS, TOOLS, TOTAL_DAYS, UPGRADES, WIN_COINS } from './config.js';
 import { isRaining } from './seasons.js';
 import { growthStage, isWilted, plotRect } from './farm.js';
 
@@ -84,17 +84,31 @@ export function createRenderer(canvas) {
   }
 
 /**
- * One crop at its growth stage, redrawn v1.3 to follow the shapes of Kyrito's
- * reference (own code, not copied pixels). The four stages form a clear size
- * ladder from the soil line (cy + 24): seed dots ~14px, sprout ~30px, growing
- * ~50px, mature ~65-75px — and the three mature crops are told apart at a
- * glance: kangkung is a tall fan of upright blades, tomat is a bush with big
- * round RED fruit, cabai is a bush with long RED pods hanging down. `wilted`
- * (Kemarau, not watered today) makes the plant droop in olive-brown, not
- * just change colour (see drawWiltedCrop). `shiftX` moves the crop right inside the
- * plot the farmer is standing in, so the plant stays visible beside him.
+ * One crop at its growth stage — v2 wrapper: every plant gets a soft ground
+ * shadow and a small deterministic size variation per plot (0.93–1.07×, from
+ * the plot index, so the same scene always looks the same), while the shape
+ * stays the same plant. The real drawing lives in drawCropInner below.
  */
 function drawCrop(plot, rect, simTime, wilted, shiftX) {
+  const crop = CROPS[plot.crop.type];
+  const stage = growthStage(plot);
+  const cx = rect.x + rect.width / 2 + (shiftX || 0);
+  const cy = rect.y + rect.height / 2;
+  // Ground shadow under the plant (smaller for bare seeds).
+  context.fillStyle = 'rgba(0,0,0,0.22)';
+  context.beginPath();
+  context.ellipse(cx, cy + 24, stage === 0 ? 30 : 46, 8, 0, 0, Math.PI * 2);
+  context.fill();
+  const scale = 0.93 + ((plot.index * 37) % 5) * 0.035;
+  context.save();
+  context.translate(cx, cy + 24);
+  context.scale(scale, scale);
+  context.translate(-cx, -(cy + 24));
+  drawCropInner(plot, rect, simTime, wilted, shiftX);
+  context.restore();
+}
+
+function drawCropInner(plot, rect, simTime, wilted, shiftX) {
   const crop = CROPS[plot.crop.type];
   const stage = growthStage(plot);
   const cx = rect.x + rect.width / 2 + (shiftX || 0);
@@ -165,12 +179,17 @@ function drawCrop(plot, rect, simTime, wilted, shiftX) {
   context.fill();
 }
 
-/** One filled ellipse leaf — the shared brush for the crop helpers below. */
+/** One filled ellipse leaf — the shared brush for the crop helpers below.
+ * Every leaf also gets a thin darker outline, so the plant reads against
+ * the soil at 768 px instead of melting into a flat green blob. */
 function leafEllipse(x, y, rx, ry, rotation, colour) {
   context.fillStyle = colour;
   context.beginPath();
   context.ellipse(x, y, rx, ry, rotation, 0, Math.PI * 2);
   context.fill();
+  context.strokeStyle = 'rgba(30,60,20,0.45)';
+  context.lineWidth = 1.5;
+  context.stroke();
 }
 
 /** Stage 2 (tumbuh): one stem, three leaves — clearly smaller than a mature
@@ -258,6 +277,9 @@ function drawMatureCrop(crop, cx, cy, sway) {
       context.beginPath();
       context.arc(x + dx, cy + dy, 12, 0, Math.PI * 2);
       context.fill();
+      context.strokeStyle = '#7a1e10';
+      context.lineWidth = 2;
+      context.stroke();
       context.fillStyle = '#ff8a70';
       context.beginPath();
       context.arc(x + dx - 4, cy + dy - 4, 3, 0, Math.PI * 2);
@@ -265,76 +287,154 @@ function drawMatureCrop(crop, cx, cy, sway) {
     }
   } else {
     // Cabai matang: 4 polong MERAH panjang menggantung di bawah semak.
-    context.fillStyle = crop.colour;
     for (const [dx, dy, rot] of [[-28, 8, 0.15], [-10, 14, -0.1], [10, 12, 0.12], [28, 6, -0.15]]) {
+      context.fillStyle = crop.colour;
       context.beginPath();
       context.ellipse(x + dx, cy + dy, 6, 15, rot, 0, Math.PI * 2);
       context.fill();
+      context.strokeStyle = '#7a1e10';
+      context.lineWidth = 2;
+      context.stroke();
     }
   }
 }
 
 /**
- * Layu (Kemarau, tidak disiram): batang MELENGKUNG ke samping lalu daun
- * MENGGANTUNG ke bawah — bukan kipas tegak seperti pisang. Palet zaitun
- * kecokelatan dengan garis tepi gelap (bukan kuning terang); 1 daun rontok
- * tergeletak di tanah; buah layu lebih kecil dan kusam. Buah matang merah
- * tetap terlihat di balik daun layu, jadi tanaman layu tetap terbaca sebagai
- * tomat/cabai yang kehausan. Tomat matang yang disiram TIDAK lewat sini —
- * ia digambar hijau tegak oleh drawMatureCrop (pembeda D10: bentuk DAN warna).
+ * Layu v2 (Kemarau, tidak disiram): the wilted plant keeps the SHAPE of its
+ * own crop — kangkung a fan of long blades, tomat a bush with round fruit,
+ * cabai a bush with hanging pods — but everything droops: the stem leans and
+ * bends down, the leaves hang from the stem, the fruit hangs from short
+ * stalks that visibly join it to the stem. Nothing floats: every leaf
+ * overlaps the stem it hangs from, every fruit has a stalk line to a
+ * branch, and the fallen leaf lies touching the soil at the plant's base.
+ * Palet zaitun kecokelatan dengan garis tepi gelap; buah matang merah yang
+ * layu lebih kecil dan kusam, tapi tetap menempel di tangkainya. Tomat
+ * matang yang disiram TIDAK lewat sini — ia digambar hijau tegak oleh
+ * drawMatureCrop (pembeda D10: bentuk DAN warna).
  */
 function drawWiltedCrop(crop, stage, cx, cy, sway) {
   const x = cx + sway;
   const olive = '#8a7a3a';
   const oliveDark = '#6f6229';
+  const oliveLight = '#a8944a';
   const outline = '#4a3a18';
-  // Batang naik dari tanah lalu melengkung ke samping (quadraticCurveTo).
-  context.strokeStyle = oliveDark;
-  context.lineWidth = 4;
-  context.beginPath();
-  context.moveTo(x, cy + 24);
-  context.quadraticCurveTo(x + 8, cy - 2, x + 30, cy - 12);
-  context.stroke();
-  // 3 daun menggantung dari ujung batang, ujungnya ke bawah hampir kena
-  // tanah (pusat daun cy+6, setengah panjang 22px -> ujung cy+28, tepat
-  // di bawah garis tanah cy+24).
-  const leaves = [[22, -0.25], [32, 0.05], [42, 0.3]];
-  leaves.forEach(([dx, rot], i) => {
-    context.fillStyle = i % 2 === 0 ? olive : oliveDark;
+  // Stage 2 (tumbuh, belum berbuah): a leaning stem with three long drooping
+  // leaves hanging from it — about half the height of a mature wilted plant,
+  // big enough to read as a thirsty young plant, not a smudge on the soil.
+  if (stage === 2) {
+    context.strokeStyle = oliveDark;
+    context.lineWidth = 4;
     context.beginPath();
-    context.ellipse(x + dx, cy + 6, 7, 22, rot, 0, Math.PI * 2);
+    context.moveTo(x, cy + 24);
+    context.quadraticCurveTo(x + 8, cy + 2, x + 22, cy - 14);
+    context.stroke();
+    const youngLeaves = [[16, -2, 1.0, 26], [26, 4, 1.25, 24], [34, 12, 1.4, 20]];
+    for (const [lx, ly, rot, len] of youngLeaves) {
+      context.fillStyle = olive;
+      context.beginPath();
+      context.ellipse(x + lx, cy + ly, 8, len, rot, 0, Math.PI * 2);
+      context.fill();
+      context.strokeStyle = outline;
+      context.lineWidth = 2;
+      context.stroke();
+    }
+    // 1 daun rontok tergeletak di tanah, menyentuh pangkal tanaman.
+    context.fillStyle = oliveDark;
+    context.beginPath();
+    context.ellipse(x - 28, cy + 22, 12, 5, 0.15, 0, Math.PI * 2);
     context.fill();
     context.strokeStyle = outline;
     context.lineWidth = 2;
     context.stroke();
-  });
-  // 1 daun rontok tergeletak di tanah.
+    return;
+  }
+  // Mature wilted: the crop's own silhouette, drooping. Kangkung: long
+  // blades bending down from a leaning crown; tomat/cabai: a drooping bush
+  // whose leaves hang from short branches off the leaning stem.
+  context.strokeStyle = oliveDark;
+  context.lineWidth = 5;
+  context.beginPath();
+  context.moveTo(x, cy + 24);
+  context.quadraticCurveTo(x + 10, cy - 6, x + 26, cy - 20);
+  context.stroke();
+  // Branches off the leaning stem — every leaf and fruit hangs from one.
+  context.strokeStyle = oliveDark;
+  context.lineWidth = 3;
+  context.beginPath();
+  context.moveTo(x + 12, cy - 8);
+  context.lineTo(x - 8, cy - 2);
+  context.moveTo(x + 20, cy - 14);
+  context.lineTo(x + 38, cy - 6);
+  context.stroke();
+  if (crop.id === 0) {
+    // Kangkung layu: 5 long blades fanning from the crown, all bending down.
+    for (let i = 0; i < 5; i += 1) {
+      const angle = -0.7 + i * 0.35;
+      const bx = x + 26 + Math.sin(angle) * 18;
+      const by = cy - 20 - Math.cos(angle) * 10 + 14;
+      context.fillStyle = i % 2 === 0 ? olive : oliveDark;
+      context.beginPath();
+      context.ellipse(bx, by, 6, 30, angle + 0.5, 0, Math.PI * 2);
+      context.fill();
+      context.strokeStyle = outline;
+      context.lineWidth = 2;
+      context.stroke();
+    }
+  } else {
+    // Drooping bush: overlapping olive leaves hanging from the branches.
+    const bushLeaves = [[-14, -6, -0.4], [4, -18, 0.1], [24, -10, 0.5], [34, 2, 0.9], [8, 2, 0.7]];
+    for (const [dx, dy, rot] of bushLeaves) {
+      context.fillStyle = oliveLight;
+      context.beginPath();
+      context.ellipse(x + dx, cy + dy, 13, 9, rot, 0, Math.PI * 2);
+      context.fill();
+      context.strokeStyle = outline;
+      context.lineWidth = 2;
+      context.stroke();
+    }
+    // Fruit hangs from short stalks joined to the branches — never floating.
+    context.strokeStyle = oliveDark;
+    context.lineWidth = 2;
+    if (crop.id === 1) {
+      const fruits = [[-16, 4, -8, -2], [6, 8, 12, -4], [24, 12, 30, -2]];
+      for (const [fx, fy, sx, sy] of fruits) {
+        context.beginPath();
+        context.moveTo(x + sx, cy + sy);
+        context.lineTo(x + fx, cy + fy - 7);
+        context.stroke();
+        context.fillStyle = '#a83c28';
+        context.beginPath();
+        context.arc(x + fx, cy + fy, 7, 0, Math.PI * 2);
+        context.fill();
+        context.strokeStyle = outline;
+        context.stroke();
+        context.strokeStyle = oliveDark;
+      }
+    } else {
+      const pods = [[-14, 8, -8, -2], [8, 12, 12, -4], [26, 8, 30, -2]];
+      for (const [fx, fy, sx, sy] of pods) {
+        context.beginPath();
+        context.moveTo(x + sx, cy + sy);
+        context.lineTo(x + fx, cy + fy - 11);
+        context.stroke();
+        context.fillStyle = '#a02818';
+        context.beginPath();
+        context.ellipse(x + fx, cy + fy, 5, 11, 0.15, 0, Math.PI * 2);
+        context.fill();
+        context.strokeStyle = outline;
+        context.stroke();
+        context.strokeStyle = oliveDark;
+      }
+    }
+  }
+  // 1 daun rontok tergeletak di tanah, menyentuh pangkal tanaman.
   context.fillStyle = oliveDark;
   context.beginPath();
-  context.ellipse(x - 34, cy + 20, 14, 5, 0.15, 0, Math.PI * 2);
+  context.ellipse(x - 30, cy + 22, 13, 5, 0.15, 0, Math.PI * 2);
   context.fill();
   context.strokeStyle = outline;
   context.lineWidth = 2;
   context.stroke();
-  // Buah layu: lebih kecil dan kusam dari buah matang (tomat r7 kusam,
-  // cabai 5x11 kusam — bukan merah terang r10/r12/r15).
-  if (stage === 3 && crop.id !== 0) {
-    if (crop.id === 1) {
-      context.fillStyle = '#a83c28';
-      for (const [dx, dy] of [[-20, -8], [8, -14], [22, 2]]) {
-        context.beginPath();
-        context.arc(x + dx, cy + dy, 7, 0, Math.PI * 2);
-        context.fill();
-      }
-    } else {
-      context.fillStyle = '#a02818';
-      for (const [dx, dy, rot] of [[-22, 6, 0.15], [0, 12, -0.1], [22, 4, -0.15]]) {
-        context.beginPath();
-        context.ellipse(x + dx, cy + dy, 5, 11, rot, 0, Math.PI * 2);
-        context.fill();
-      }
-    }
-  }
 }
 
   /** Tilled soil colour by season: wet and dark in the rain, pale and dry in the drought. */
@@ -628,8 +728,10 @@ function drawWiltedCrop(crop, stage, cx, cy, sway) {
     context.beginPath();
     context.arc(830 - 16 + 32 * progress, 32 - Math.sin(progress * Math.PI) * 14, 7, 0, Math.PI * 2);
     context.fill();
-    // Right: target progress + harvest count. The three rows share the air
-    // evenly (safe area: 4px to the bar above, 4px to the header line below).
+    // Right: target progress + harvest count + egg count. The three rows share
+    // the air evenly (safe area: 4px to the bar above, 4px to the header line
+    // below). "Telur" is the collected-egg inventory — the coop's eggs only
+    // count once the player clicks the coop and takes them.
     const totalHarvest = s.harvest[0] + s.harvest[1] + s.harvest[2];
     text(`Target ${WIN_COINS} koin`, 1256, 22, 20, PALETTE.text, 'right', 'bold');
     context.fillStyle = '#d8c49a';
@@ -643,7 +745,7 @@ function drawWiltedCrop(crop, stage, cx, cy, sway) {
       roundRect(context, 1052, 28, fillWidth, 10, 5);
       context.fill();
     }
-    text(`Panen: ${totalHarvest}`, 1256, 56, 20, PALETTE.text, 'right');
+    text(`Panen: ${totalHarvest} · Telur: ${s.eggs}`, 1256, 56, 20, PALETTE.text, 'right');
     if (muted) text('Suara: mati (M)', 1000, 62, 20, PALETTE.muted, 'right');
   }
 
@@ -753,14 +855,15 @@ function drawWiltedCrop(crop, stage, cx, cy, sway) {
         text(`+ ${crop.seedCost} koin`, x + SEED_SLOT.width / 2, y + 79, 20, '#fff', 'center', 'bold');
       }
     }
-    // Sell button.
+    // Sell button: sells the harvest AND the collected eggs together (J).
     const totalHarvest = s.harvest[0] + s.harvest[1] + s.harvest[2];
-    context.fillStyle = totalHarvest > 0 ? PALETTE.green : '#b8ab90';
+    const sellable = totalHarvest + s.eggs;
+    context.fillStyle = sellable > 0 ? PALETTE.green : '#b8ab90';
     roundRect(context, SELL_BUTTON.x, SELL_BUTTON.y, SELL_BUTTON.width, SELL_BUTTON.height, 10);
     context.fill();
     text('JUAL PANEN (J)', SELL_BUTTON.x + SELL_BUTTON.width / 2, SELL_BUTTON.y + 34, 20, '#fff', 'center', 'bold');
-    text(totalHarvest > 0 ? `${totalHarvest} panen siap` : 'Belum ada panen', SELL_BUTTON.x + SELL_BUTTON.width / 2, SELL_BUTTON.y + 62, 20, '#fff', 'center');
-    text('WASD/←→↑↓ gerak · Spasi pakai alat · T tidur · J jual · M suara', FIELD.width / 2, 706, 20, PALETTE.muted, 'center');
+    text(sellable > 0 ? `${totalHarvest} panen · ${s.eggs} telur` : 'Belum ada panen', SELL_BUTTON.x + SELL_BUTTON.width / 2, SELL_BUTTON.y + 62, 20, '#fff', 'center');
+    text('WASD/←→↑↓ gerak · Spasi pakai alat · T tidur · J jual · klik kandang ambil telur · M suara', FIELD.width / 2, 706, 20, PALETTE.muted, 'center');
   }
 
   function drawMessage(farm) {
@@ -850,8 +953,9 @@ function drawWiltedCrop(crop, stage, cx, cy, sway) {
   }
 
   /** The path below the field is a lived-in farmyard: a wooden fence, a stone
-   * well with a roof, and a banana tree — no more empty brown band. */
-  function drawFarmyard() {
+   * well with a roof, a chicken coop with 3 hens and their nest, and a banana
+   * tree — no more empty brown band. */
+  function drawFarmyard(farm) {
     context.fillStyle = PALETTE.fence;
     context.fillRect(0, 546, FIELD.width, 5);
     context.fillRect(0, 558, FIELD.width, 5);
@@ -877,6 +981,7 @@ function drawWiltedCrop(crop, stage, cx, cy, sway) {
     context.lineTo(132, 494);
     context.closePath();
     context.fill();
+    drawCoop(farm);
     // Pohon pisang, kanan jalan.
     context.strokeStyle = '#7a5230';
     context.lineWidth = 10;
@@ -898,6 +1003,139 @@ function drawWiltedCrop(crop, stage, cx, cy, sway) {
     context.beginPath();
     context.arc(1208, 510, 5, 0, Math.PI * 2);
     context.fill();
+  }
+
+  /** One hen: body, head, red comb, beak, tail and legs — a bird, not a dot.
+   * `facing` 1/-1 turns her around; colours tell the three hens apart. */
+  function drawChicken(x, y, bodyColour, facing) {
+    // Shadow.
+    context.fillStyle = 'rgba(0,0,0,0.2)';
+    context.beginPath();
+    context.ellipse(x, y + 16, 20, 5, 0, 0, Math.PI * 2);
+    context.fill();
+    // Legs.
+    context.strokeStyle = '#e8a83c';
+    context.lineWidth = 3;
+    context.beginPath();
+    context.moveTo(x - 6, y + 8);
+    context.lineTo(x - 6, y + 16);
+    context.moveTo(x + 6, y + 8);
+    context.lineTo(x + 6, y + 16);
+    context.stroke();
+    // Body.
+    context.fillStyle = bodyColour;
+    context.beginPath();
+    context.ellipse(x, y, 20, 14, 0, 0, Math.PI * 2);
+    context.fill();
+    context.strokeStyle = 'rgba(60,30,10,0.6)';
+    context.lineWidth = 2;
+    context.stroke();
+    // Tail feathers.
+    context.fillStyle = bodyColour;
+    context.beginPath();
+    context.ellipse(x - facing * 20, y - 6, 10, 6, facing * -0.6, 0, Math.PI * 2);
+    context.fill();
+    context.strokeStyle = 'rgba(60,30,10,0.6)';
+    context.stroke();
+    // Head.
+    context.fillStyle = bodyColour;
+    context.beginPath();
+    context.arc(x + facing * 16, y - 12, 9, 0, Math.PI * 2);
+    context.fill();
+    context.stroke();
+    // Red comb + beak + eye.
+    context.fillStyle = '#d8322a';
+    context.beginPath();
+    context.arc(x + facing * 16, y - 21, 4, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = '#e8a83c';
+    context.beginPath();
+    context.moveTo(x + facing * 24, y - 13);
+    context.lineTo(x + facing * 32, y - 10);
+    context.lineTo(x + facing * 24, y - 8);
+    context.closePath();
+    context.fill();
+    context.fillStyle = '#1e1410';
+    context.beginPath();
+    context.arc(x + facing * 19, y - 13, 2, 0, Math.PI * 2);
+    context.fill();
+  }
+
+  /** One egg in the nest: a cream oval with a darker outline. */
+  function drawEgg(x, y) {
+    context.fillStyle = '#f7ead0';
+    context.beginPath();
+    context.ellipse(x, y, 7, 9, 0, 0, Math.PI * 2);
+    context.fill();
+    context.strokeStyle = '#b98f45';
+    context.lineWidth = 2;
+    context.stroke();
+  }
+
+  /**
+   * The chicken coop (COOP rect, clickable to collect eggs): a wooden house
+   * with a roof and a "KANDANG AYAM" sign, a fenced run with 3 hens, and a
+   * straw nest holding exactly the eggs waiting in the nest
+   * (farm.state.eggsInCoop, 0–3) — the drawing and the rule read the same
+   * number, so what the screenshot shows is what the player can collect.
+   */
+  function drawCoop(farm) {
+    const s = farm.state;
+    const houseX = 480;
+    const houseY = 490;
+    const houseW = 180;
+    const houseH = 66;
+    // Run fence (behind the hens).
+    context.strokeStyle = '#8a5a2b';
+    context.lineWidth = 3;
+    for (let x = 668; x <= 868; x += 40) {
+      context.beginPath();
+      context.moveTo(x, 512);
+      context.lineTo(x, 560);
+      context.stroke();
+    }
+    context.beginPath();
+    context.moveTo(664, 520);
+    context.lineTo(872, 520);
+    context.moveTo(664, 544);
+    context.lineTo(872, 544);
+    context.stroke();
+    // Straw nest in the run, left of the hens.
+    context.fillStyle = '#d8b25e';
+    context.beginPath();
+    context.ellipse(700, 552, 26, 8, 0, 0, Math.PI * 2);
+    context.fill();
+    // House walls + roof.
+    context.fillStyle = '#8a5a2b';
+    context.fillRect(houseX, houseY, houseW, houseH);
+    context.fillStyle = '#6b4423';
+    for (let x = houseX + 20; x < houseX + houseW; x += 30) context.fillRect(x, houseY, 3, houseH);
+    context.fillStyle = '#b8452f';
+    context.beginPath();
+    context.moveTo(houseX - 10, houseY);
+    context.lineTo(houseX + houseW / 2, houseY - 28);
+    context.lineTo(houseX + houseW + 10, houseY);
+    context.closePath();
+    context.fill();
+    // Door opening (dark) with the nest eggs visible inside it.
+    context.fillStyle = '#3a2410';
+    context.fillRect(houseX + 64, houseY + 22, 52, 44);
+    const nestSpots = [[700, 546], [596, 552], [612, 554]];
+    for (let i = 0; i < s.eggsInCoop && i < nestSpots.length; i += 1) {
+      drawEgg(nestSpots[i][0], nestSpots[i][1]);
+    }
+    // Wooden sign with the coop's name, nailed across the wall top.
+    context.fillStyle = '#fff3d6';
+    roundRect(context, houseX + 12, houseY + 2, houseW - 24, 26, 6);
+    context.fill();
+    context.strokeStyle = '#c9a86a';
+    context.lineWidth = 2;
+    context.stroke();
+    text('KANDANG AYAM', houseX + houseW / 2, houseY + 21, 20, '#3a2410', 'center', 'bold');
+    // 3 hens in the run: white, brown, reddish — big enough to read at 768 px.
+    drawChicken(752, 538, '#f7f2e6', 1);
+    drawChicken(806, 540, '#a06832', -1);
+    drawChicken(852, 538, '#c65a35', 1);
   }
 
   /** Water pouring DOWN from the watering can's mouth onto the plant (B4):
@@ -980,7 +1218,7 @@ function drawWiltedCrop(crop, stage, cx, cy, sway) {
       context.arc(60 + i * 108, 500 + (i % 2) * 26, 5, 0, Math.PI * 2);
       context.fill();
     }
-    drawFarmyard();
+    drawFarmyard(farm);
     for (const plot of farm.state.plots) {
       drawPlot(plot, simTime, plot.index === highlightPlot, season, farm.state.day);
     }
@@ -1031,7 +1269,7 @@ function drawWiltedCrop(crop, stage, cx, cy, sway) {
       drawPanel('KEBUN MUSIM', [
         'Pak Seno mewarisi kebun sayur sempit — panen cukup sayur',
         'sebelum 4 musim berganti untuk membayar sewa lahan.',
-        `3 tanaman · 12 petak · 4 musim · target ${WIN_COINS} koin`,
+        `3 tanaman · 12 petak · 4 musim · kandang ayam · target ${WIN_COINS} koin`,
         `Rekor: ${best} koin`,
       ], 'Tekan Spasi atau klik untuk mulai');
     } else if (screen === SCREEN_PAUSED) {
@@ -1050,5 +1288,5 @@ function drawWiltedCrop(crop, stage, cx, cy, sway) {
 
   resize();
   window.addEventListener('resize', resize);
-  return { draw, toLogical, TOOL_SLOT, SEED_SLOT, SEED_BUY_PILL, SELL_BUTTON, SHOP };
+  return { draw, toLogical, TOOL_SLOT, SEED_SLOT, SEED_BUY_PILL, SELL_BUTTON, SHOP, COOP };
 }
