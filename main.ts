@@ -29,6 +29,18 @@
 // the fruit still on its stalk, every crop gets a ground shadow, an outline
 // and a small size variation, and all four screenshots keep a real unsold
 // harvest (shots 2 and 4 refill their empty plots with real planting).
+// v2.1 (Claude's 5 fixes, 11 Dec): the drought shot is mostly fresh with at
+// most two wilted plants of different crops (mature tomat plot 0 + growing
+// cabai plot 5, redrawn once more — upright stem that bends over,
+// yellowish-green hanging leaves, big bright-red fruit still on its stalk); the hens are 1.3x with
+// three poses (standing, pecking, flapping), all nest eggs sit side by side
+// in the straw nest with a "N × 15 koin" label, and the HUD's "Telur" counts
+// exactly those nest eggs (nothing is collected in staging, so nest == HUD
+// in every shot); the cover keeps at most two seed-dot plots with all three
+// crops mature at once; the weather icon is a whole sun-behind-cloud (or
+// cloud with rain) clear of the "Hujan" text; the verb pill sits to the
+// right of the farmer's hat, never over it; the chili upgrade reads
+// "✓ TERBUKA".
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:

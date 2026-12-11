@@ -30,7 +30,7 @@ export const OPEN_PLOTS = 6;
 export const EGG_PRICE = 15;
 export const EGGS_LAID_PER_DAY = 2;
 export const EGG_NEST_MAX = 3;
-export const COOP = { x: 470, y: 458, width: 410, height: 102 };
+export const COOP = { x: 470, y: 458, width: 432, height: 102 };
 
 /** The farmer: Pak Seno, walking between the plots (drawn 1.5x life size).
  * Staged screenshots pose him at the plot's left edge, high enough that his

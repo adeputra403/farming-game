@@ -130,9 +130,9 @@ function drawCropInner(plot, rect, simTime, wilted, shiftX) {
   }
   if (stage === 1) {
     // Kecambah: tiga tunas kecil berdaun dua, hijau muda — jelas lebih kecil
-    // dari tahap tumbuh. Layu: daunnya terkulai ke bawah, palet zaitun
-    // (sama seperti tanaman layu dewasa, bukan kuning terang).
-    const sproutLeaf = wilted ? '#8a7a3a' : '#a8d94a';
+    // dari tahap tumbuh. Layu: daunnya terkulai ke bawah, palet hijau
+    // kekuningan (sama seperti tanaman layu dewasa, bukan kuning terang).
+    const sproutLeaf = wilted ? '#a8a83c' : '#a8d94a';
     for (let i = -1; i <= 1; i += 1) {
       const px = cx + i * 34 + sway;
       const droop = wilted ? 1 : 0;
@@ -300,91 +300,116 @@ function drawMatureCrop(crop, cx, cy, sway) {
 }
 
 /**
- * Layu v2 (Kemarau, tidak disiram): the wilted plant keeps the SHAPE of its
- * own crop — kangkung a fan of long blades, tomat a bush with round fruit,
- * cabai a bush with hanging pods — but everything droops: the stem leans and
- * bends down, the leaves hang from the stem, the fruit hangs from short
- * stalks that visibly join it to the stem. Nothing floats: every leaf
+ * Layu v2.1 (Claude, PDF hal. 3): the wilted plant keeps the SHAPE of its
+ * own crop — kangkung long blades, tomat round fruit, cabai hanging pods —
+ * but the stem stands UPRIGHT first and then bends over (a shepherd's
+ * crook), the yellowish-green leaves hang DOWN from the arch, and the fruit
+ * stays attached on short stalks: tomat 3 big round BRIGHT-red fruit,
+ * cabai 3-4 long red pods with pointed tips. Nothing floats: every leaf
  * overlaps the stem it hangs from, every fruit has a stalk line to a
  * branch, and the fallen leaf lies touching the soil at the plant's base.
- * Palet zaitun kecokelatan dengan garis tepi gelap; buah matang merah yang
- * layu lebih kecil dan kusam, tapi tetap menempel di tangkainya. Tomat
- * matang yang disiram TIDAK lewat sini — ia digambar hijau tegak oleh
- * drawMatureCrop (pembeda D10: bentuk DAN warna).
+ * Palet hijau kekuningan dengan garis tepi gelap; buah matang merah yang
+ * layu besar dan merah terang (bukan kusam kecil seperti v2), supaya
+ * jenisnya terbaca di thumbnail 400px. Tomat matang yang disiram TIDAK
+ * lewat sini — ia digambar hijau tegak oleh drawMatureCrop.
  */
 function drawWiltedCrop(crop, stage, cx, cy, sway) {
   const x = cx + sway;
-  const olive = '#8a7a3a';
-  const oliveDark = '#6f6229';
-  const oliveLight = '#a8944a';
+  const leaf = '#a8b83f'; // hijau kekuningan
+  const leafDark = '#8a9a2e';
+  const leafLight = '#c2cc55';
+  const stemCol = '#7a7a2e';
   const outline = '#4a3a18';
-  // Stage 2 (tumbuh, belum berbuah): a leaning stem with three long drooping
-  // leaves hanging from it — about half the height of a mature wilted plant,
-  // big enough to read as a thirsty young plant, not a smudge on the soil.
-  if (stage === 2) {
-    context.strokeStyle = oliveDark;
-    context.lineWidth = 4;
+  // Batang: tegak dari pangkal, lalu merunduk ke kanan (tongkat gembala).
+  function droopingStem(crownX, crownY) {
+    context.strokeStyle = stemCol;
+    context.lineWidth = 5;
     context.beginPath();
     context.moveTo(x, cy + 24);
-    context.quadraticCurveTo(x + 8, cy + 2, x + 22, cy - 14);
+    context.lineTo(x + 2, cy - 4);
+    context.quadraticCurveTo(x + 6, crownY - 8, crownX, crownY);
     context.stroke();
-    const youngLeaves = [[16, -2, 1.0, 26], [26, 4, 1.25, 24], [34, 12, 1.4, 20]];
-    for (const [lx, ly, rot, len] of youngLeaves) {
-      context.fillStyle = olive;
-      context.beginPath();
-      context.ellipse(x + lx, cy + ly, 8, len, rot, 0, Math.PI * 2);
-      context.fill();
-      context.strokeStyle = outline;
-      context.lineWidth = 2;
-      context.stroke();
-    }
-    // 1 daun rontok tergeletak di tanah, menyentuh pangkal tanaman.
-    context.fillStyle = oliveDark;
+  }
+  // One leaf hanging down from the stem: a long ellipse pointing down.
+  function hangingLeaf(lx, ly, rotation, len, colour) {
+    context.fillStyle = colour;
     context.beginPath();
-    context.ellipse(x - 28, cy + 22, 12, 5, 0.15, 0, Math.PI * 2);
+    context.ellipse(lx, ly, 7, len, rotation, 0, Math.PI * 2);
     context.fill();
     context.strokeStyle = outline;
     context.lineWidth = 2;
     context.stroke();
+  }
+  // 1 daun rontok tergeletak di tanah, menyentuh pangkal tanaman.
+  function fallenLeaf() {
+    context.fillStyle = leafDark;
+    context.beginPath();
+    context.ellipse(x - 30, cy + 22, 13, 5, 0.15, 0, Math.PI * 2);
+    context.fill();
+    context.strokeStyle = outline;
+    context.lineWidth = 2;
+    context.stroke();
+  }
+  // Stage 2 (tumbuh, belum berbuah penuh): a smaller crook with three long
+  // hanging leaves — big enough to read as a thirsty young plant, not a
+  // smudge on the soil — plus a small fruit hint per crop, so the type
+  // still reads: tomat 2 buah bulat kecil, cabai 2 polong kecil, kangkung
+  // hanya bilah panjang.
+  if (stage === 2) {
+    droopingStem(x + 18, cy - 4);
+    hangingLeaf(x + 12, cy + 4, 1.1, 20, leaf);
+    hangingLeaf(x + 20, cy + 8, 1.3, 18, leafDark);
+    hangingLeaf(x + 27, cy + 12, 1.45, 16, leaf);
+    if (crop.id === 1) {
+      context.fillStyle = '#c04a30';
+      for (const [fx, fy] of [[10, 12], [22, 16]]) {
+        context.beginPath();
+        context.arc(x + fx, cy + fy, 5, 0, Math.PI * 2);
+        context.fill();
+        context.strokeStyle = outline;
+        context.lineWidth = 2;
+        context.stroke();
+      }
+    } else if (crop.id === 2) {
+      context.fillStyle = '#b8321c';
+      for (const [fx, fy, rot] of [[10, 12, 0.15], [22, 16, -0.15]]) {
+        context.beginPath();
+        context.ellipse(x + fx, cy + fy, 4, 9, rot, 0, Math.PI * 2);
+        context.fill();
+        context.strokeStyle = outline;
+        context.lineWidth = 2;
+        context.stroke();
+      }
+    } else {
+      hangingLeaf(x + 6, cy + 0, 0.9, 22, leafLight);
+      hangingLeaf(x + 30, cy + 16, 1.5, 18, leafDark);
+    }
+    fallenLeaf();
     return;
   }
-  // Mature wilted: the crop's own silhouette, drooping. Kangkung: long
-  // blades bending down from a leaning crown; tomat/cabai: a drooping bush
-  // whose leaves hang from short branches off the leaning stem.
-  context.strokeStyle = oliveDark;
-  context.lineWidth = 5;
-  context.beginPath();
-  context.moveTo(x, cy + 24);
-  context.quadraticCurveTo(x + 10, cy - 6, x + 26, cy - 20);
-  context.stroke();
-  // Branches off the leaning stem — every leaf and fruit hangs from one.
-  context.strokeStyle = oliveDark;
-  context.lineWidth = 3;
-  context.beginPath();
-  context.moveTo(x + 12, cy - 8);
-  context.lineTo(x - 8, cy - 2);
-  context.moveTo(x + 20, cy - 14);
-  context.lineTo(x + 38, cy - 6);
-  context.stroke();
+  // Mature wilted: the crop's own silhouette, drooping from the crook.
+  droopingStem(x + 30, cy - 16);
   if (crop.id === 0) {
-    // Kangkung layu: 5 long blades fanning from the crown, all bending down.
-    for (let i = 0; i < 5; i += 1) {
-      const angle = -0.7 + i * 0.35;
-      const bx = x + 26 + Math.sin(angle) * 18;
-      const by = cy - 20 - Math.cos(angle) * 10 + 14;
-      context.fillStyle = i % 2 === 0 ? olive : oliveDark;
+    // Kangkung layu: 6 long blades fanning from the crown, arching out and
+    // drooping at the tips like a fountain — no fruit, blades only.
+    for (let i = 0; i < 6; i += 1) {
+      const angle = -0.9 + i * 0.4;
+      const bx = x + 30 + Math.sin(angle) * 20;
+      const by = cy - 16 - Math.cos(angle) * 8 + 16;
+      context.fillStyle = i % 2 === 0 ? leaf : leafDark;
       context.beginPath();
-      context.ellipse(bx, by, 6, 30, angle + 0.5, 0, Math.PI * 2);
+      context.ellipse(bx, by, 6, 32, angle + 0.45, 0, Math.PI * 2);
       context.fill();
       context.strokeStyle = outline;
       context.lineWidth = 2;
       context.stroke();
     }
   } else {
-    // Drooping bush: overlapping olive leaves hanging from the branches.
+    // Drooping bush: overlapping yellowish-green leaves hanging under the
+    // arch, so the bush reads as wilted, not dead.
     const bushLeaves = [[-14, -6, -0.4], [4, -18, 0.1], [24, -10, 0.5], [34, 2, 0.9], [8, 2, 0.7]];
     for (const [dx, dy, rot] of bushLeaves) {
-      context.fillStyle = oliveLight;
+      context.fillStyle = leafLight;
       context.beginPath();
       context.ellipse(x + dx, cy + dy, 13, 9, rot, 0, Math.PI * 2);
       context.fill();
@@ -392,49 +417,57 @@ function drawWiltedCrop(crop, stage, cx, cy, sway) {
       context.lineWidth = 2;
       context.stroke();
     }
-    // Fruit hangs from short stalks joined to the branches — never floating.
-    context.strokeStyle = oliveDark;
-    context.lineWidth = 2;
+    // Fruit hangs from short stalks joined to the arch — never floating,
+    // big and bright-red so the type reads at 400px.
     if (crop.id === 1) {
-      const fruits = [[-16, 4, -8, -2], [6, 8, 12, -4], [24, 12, 30, -2]];
+      // Tomat layu: 3 buah BULAT merah terang.
+      const fruits = [[-12, 6, -6, -4], [10, 12, 14, -6], [30, 6, 32, -6]];
       for (const [fx, fy, sx, sy] of fruits) {
+        context.strokeStyle = stemCol;
+        context.lineWidth = 2;
         context.beginPath();
         context.moveTo(x + sx, cy + sy);
-        context.lineTo(x + fx, cy + fy - 7);
+        context.lineTo(x + fx, cy + fy - 9);
         context.stroke();
-        context.fillStyle = '#a83c28';
+        context.fillStyle = '#d23c22';
         context.beginPath();
-        context.arc(x + fx, cy + fy, 7, 0, Math.PI * 2);
+        context.arc(x + fx, cy + fy, 10, 0, Math.PI * 2);
         context.fill();
-        context.strokeStyle = outline;
+        context.strokeStyle = '#7a1e10';
         context.stroke();
-        context.strokeStyle = oliveDark;
+        context.fillStyle = '#ff8a70';
+        context.beginPath();
+        context.arc(x + fx - 3, cy + fy - 3, 3, 0, Math.PI * 2);
+        context.fill();
       }
     } else {
-      const pods = [[-14, 8, -8, -2], [8, 12, 12, -4], [26, 8, 30, -2]];
+      // Cabai layu: 4 polong MERAH panjang menggantung, ujung runcing.
+      const pods = [[-14, 8, -8, -4], [6, 14, 12, -6], [26, 10, 30, -6], [38, 2, 36, -8]];
       for (const [fx, fy, sx, sy] of pods) {
+        context.strokeStyle = stemCol;
+        context.lineWidth = 2;
         context.beginPath();
         context.moveTo(x + sx, cy + sy);
-        context.lineTo(x + fx, cy + fy - 11);
+        context.lineTo(x + fx, cy + fy - 12);
         context.stroke();
-        context.fillStyle = '#a02818';
+        context.fillStyle = '#c62f1d';
         context.beginPath();
-        context.ellipse(x + fx, cy + fy, 5, 11, 0.15, 0, Math.PI * 2);
+        context.ellipse(x + fx, cy + fy, 5, 13, 0.12, 0, Math.PI * 2);
         context.fill();
-        context.strokeStyle = outline;
+        context.strokeStyle = '#7a1e10';
         context.stroke();
-        context.strokeStyle = oliveDark;
+        // Ujung runcing: segitiga kecil di bawah polong.
+        context.fillStyle = '#c62f1d';
+        context.beginPath();
+        context.moveTo(x + fx - 4, cy + fy + 11);
+        context.lineTo(x + fx + 4, cy + fy + 11);
+        context.lineTo(x + fx + 1, cy + fy + 18);
+        context.closePath();
+        context.fill();
       }
     }
   }
-  // 1 daun rontok tergeletak di tanah, menyentuh pangkal tanaman.
-  context.fillStyle = oliveDark;
-  context.beginPath();
-  context.ellipse(x - 30, cy + 22, 13, 5, 0.15, 0, Math.PI * 2);
-  context.fill();
-  context.strokeStyle = outline;
-  context.lineWidth = 2;
-  context.stroke();
+  fallenLeaf();
 }
 
   /** Tilled soil colour by season: wet and dark in the rain, pale and dry in the drought. */
@@ -546,20 +579,29 @@ function drawWiltedCrop(crop, stage, cx, cy, sway) {
     }
   }
 
-  /** The verb label over the highlighted plot, drawn after the farmer so he never covers it. */
+  /** The verb label over the highlighted plot, drawn after the farmer so he never covers it.
+   * v2.1 (Claude): the pill sits to the RIGHT of the farmer's hat, never
+   * over it — the farmer stands at the plot's left edge (rect.x + 20) and
+   * his hat spans to rect.x + 53 at its widest, so a pill starting at
+   * rect.x + 60 clears it; v2 centred the pill, and wide labels ("Panen
+   * Cabai", "Tanam Kangkung") covered the hat's tip. Clamped to the
+   * field's right edge for the rightmost plots. */
   function drawVerbPill(plot, label) {
     const rect = plotRect(plot.index);
     context.font = `bold 20px ${FONT}`;
     const labelWidth = context.measureText(label).width + 24;
     // Never cover the HUD bar: clamp the pill below it.
     const pillY = Math.max(68, rect.y - 34);
+    let pillX = rect.x + 60;
+    const maxX = FIELD.width - 8 - labelWidth;
+    if (pillX > maxX) pillX = maxX;
     context.fillStyle = '#fff3d6';
-    roundRect(context, rect.x + rect.width / 2 - labelWidth / 2, pillY, labelWidth, 28, 8);
+    roundRect(context, pillX, pillY, labelWidth, 28, 8);
     context.fill();
     context.strokeStyle = '#c9a86a';
     context.lineWidth = 2;
     context.stroke();
-    text(label, rect.x + rect.width / 2, pillY + 21, 20, '#3a2410', 'center', 'bold');
+    text(label, pillX + labelWidth / 2, pillY + 21, 20, '#3a2410', 'center', 'bold');
   }
 
   /** Pak Seno, drawn 1.5x life size so the character reads at 768 px. The
@@ -703,20 +745,16 @@ function drawWiltedCrop(crop, stage, cx, cy, sway) {
     roundRect(context, 200, 10, coinsPillW, 40, 20);
     context.fill();
     text(coinsLabel, 200 + coinsPillW / 2, 38, 22, PALETTE.text, 'center', 'bold');
-    // Centre: day + season + weather.
+    // Centre: day + season + weather. The weather icon is a whole
+    // sun-behind-cloud (dry days) or a cloud with raindrops (rainy days),
+    // drawn at its own spot with a clear gap before the "Hujan" text —
+    // v2's three bare blue dots were not an icon and crowded the text.
     const seasonIndex = Math.floor((s.day - 1) / 3);
     const season = SEASONS[seasonIndex];
     text(`Hari ${s.day}/${TOTAL_DAYS}`, 560, 30, 26, PALETTE.text, 'center', 'bold');
     text(`Musim ${seasonIndex + 1}/4 · ${season.name}`, 560, 54, 20, PALETTE.muted, 'center');
-    if (isRaining(s.day)) {
-      context.fillStyle = PALETTE.water;
-      for (let i = 0; i < 3; i += 1) {
-        context.beginPath();
-        context.arc(700 + i * 14, 26, 4, 0, Math.PI * 2);
-        context.fill();
-      }
-      text('Hujan', 748, 32, 20, PALETTE.water, 'left', 'bold');
-    }
+    drawWeatherIcon(s.day);
+    if (isRaining(s.day)) text('Hujan', 748, 32, 20, PALETTE.water, 'left', 'bold');
     // Day progress sun dial.
     const progress = Math.min(1, s.dayTime / dayLength);
     context.strokeStyle = PALETTE.muted;
@@ -730,8 +768,10 @@ function drawWiltedCrop(crop, stage, cx, cy, sway) {
     context.fill();
     // Right: target progress + harvest count + egg count. The three rows share
     // the air evenly (safe area: 4px to the bar above, 4px to the header line
-    // below). "Telur" is the collected-egg inventory — the coop's eggs only
-    // count once the player clicks the coop and takes them.
+    // below). "Telur" is the eggs waiting in the nest — the coop drawing
+    // reads the same number (eggsInCoop), so the HUD and the nest always
+    // agree; the eggs only join the sale once the player clicks the coop
+    // and takes them (the sell button counts those, separately).
     const totalHarvest = s.harvest[0] + s.harvest[1] + s.harvest[2];
     text(`Target ${WIN_COINS} koin`, 1256, 22, 20, PALETTE.text, 'right', 'bold');
     context.fillStyle = '#d8c49a';
@@ -745,8 +785,58 @@ function drawWiltedCrop(crop, stage, cx, cy, sway) {
       roundRect(context, 1052, 28, fillWidth, 10, 5);
       context.fill();
     }
-    text(`Panen: ${totalHarvest} · Telur: ${s.eggs}`, 1256, 56, 20, PALETTE.text, 'right');
+    text(`Panen: ${totalHarvest} · Telur: ${s.eggsInCoop}`, 1256, 56, 20, PALETTE.text, 'right');
     if (muted) text('Suara: mati (M)', 1000, 62, 20, PALETTE.muted, 'right');
+  }
+
+  /** The HUD weather icon (v2.1, Claude): a whole sun peeking from behind a
+   * cloud on dry days, a cloud with raindrops when it rains — centred near
+   * x 710, clear of the season text on its left and of the "Hujan" text
+   * (x 748) and the day-progress dial (x 814) on its right. */
+  function drawWeatherIcon(day) {
+    // Sun: gold disc with short rays, top-left of the cloud.
+    if (!isRaining(day)) {
+      context.fillStyle = PALETTE.gold;
+      context.beginPath();
+      context.arc(698, 19, 9, 0, Math.PI * 2);
+      context.fill();
+      context.strokeStyle = '#d9a521';
+      context.lineWidth = 2;
+      context.stroke();
+      context.strokeStyle = PALETTE.gold;
+      context.lineWidth = 2;
+      for (let i = 0; i < 8; i += 1) {
+        const angle = (i / 8) * Math.PI * 2;
+        context.beginPath();
+        context.moveTo(698 + Math.cos(angle) * 13, 19 + Math.sin(angle) * 13);
+        context.lineTo(698 + Math.cos(angle) * 17, 19 + Math.sin(angle) * 17);
+        context.stroke();
+      }
+    }
+    // Cloud: three white puffs on a rounded base, outlined so it reads
+    // against the cream HUD.
+    context.fillStyle = '#ffffff';
+    context.strokeStyle = 'rgba(90,58,30,0.35)';
+    context.lineWidth = 2;
+    for (const [dx, dy, radius] of [[-12, 4, 8], [0, -2, 10], [12, 4, 8]]) {
+      context.beginPath();
+      context.arc(716 + dx, 30 + dy, radius, 0, Math.PI * 2);
+      context.fill();
+      context.stroke();
+    }
+    context.beginPath();
+    context.ellipse(716, 34, 20, 8, 0, 0, Math.PI * 2);
+    context.fill();
+    context.stroke();
+    if (isRaining(day)) {
+      // Three blue drops under the cloud.
+      context.fillStyle = PALETTE.water;
+      for (const [dx, dy] of [[-10, 16], [0, 19], [10, 16]]) {
+        context.beginPath();
+        context.arc(716 + dx, 30 + dy, 4, 0, Math.PI * 2);
+        context.fill();
+      }
+    }
   }
 
   function drawShop(farm) {
@@ -772,7 +862,9 @@ function drawWiltedCrop(crop, stage, cx, cy, sway) {
       text(upgrade.name, SHOP.x + 18, y + 24, 20, PALETTE.text, 'left', 'bold');
       text(upgrade.desc, SHOP.x + 18, y + 52, 20, PALETTE.muted, 'left');
       if (owned) {
-        text('✓ DIBELI', SHOP.x + 18, y + 82, 20, PALETTE.green, 'left', 'bold');
+        // "Benih Cabai" unlocks a seed rather than buying a thing — "✓
+        // TERBUKA" says what happened; land and hoe are bought, "✓ DIBELI".
+        text(upgrade.id === 'chili' ? '✓ TERBUKA' : '✓ DIBELI', SHOP.x + 18, y + 82, 20, PALETTE.green, 'left', 'bold');
         for (let i = 0; i < upgrade.maxLevel; i += 1) {
           context.fillStyle = PALETTE.green;
           context.beginPath();
@@ -1005,60 +1097,92 @@ function drawWiltedCrop(crop, stage, cx, cy, sway) {
     context.fill();
   }
 
-  /** One hen: body, head, red comb, beak, tail and legs — a bird, not a dot.
-   * `facing` 1/-1 turns her around; colours tell the three hens apart. */
-  function drawChicken(x, y, bodyColour, facing) {
+  /** One hen, drawn 1.3x life size (v2.1, Claude): body, head, red comb,
+   * beak, tail and legs — a bird, not a dot. `facing` 1/-1 turns her around;
+   * colours tell the three hens apart; `pose` tells them apart by what
+   * they are doing: 'stand' (upright, head up), 'peck' (head down at the
+   * soil), 'flap' (one wing raised high). All coordinates are local to the
+   * hen's feet and scaled 1.3x, so the pose stays written in the old small
+   * numbers. */
+  function drawChicken(x, y, bodyColour, facing, pose) {
+    context.save();
+    context.translate(x, y);
+    context.scale(1.3, 1.3);
     // Shadow.
     context.fillStyle = 'rgba(0,0,0,0.2)';
     context.beginPath();
-    context.ellipse(x, y + 16, 20, 5, 0, 0, Math.PI * 2);
+    context.ellipse(0, 16, 20, 5, 0, 0, Math.PI * 2);
     context.fill();
     // Legs.
     context.strokeStyle = '#e8a83c';
     context.lineWidth = 3;
     context.beginPath();
-    context.moveTo(x - 6, y + 8);
-    context.lineTo(x - 6, y + 16);
-    context.moveTo(x + 6, y + 8);
-    context.lineTo(x + 6, y + 16);
+    context.moveTo(-6, 8);
+    context.lineTo(-6, 16);
+    context.moveTo(6, 8);
+    context.lineTo(6, 16);
     context.stroke();
     // Body.
     context.fillStyle = bodyColour;
     context.beginPath();
-    context.ellipse(x, y, 20, 14, 0, 0, Math.PI * 2);
+    context.ellipse(0, 0, 20, 14, 0, 0, Math.PI * 2);
     context.fill();
     context.strokeStyle = 'rgba(60,30,10,0.6)';
     context.lineWidth = 2;
     context.stroke();
-    // Tail feathers.
+    // Tail feathers (raised when pecking).
     context.fillStyle = bodyColour;
     context.beginPath();
-    context.ellipse(x - facing * 20, y - 6, 10, 6, facing * -0.6, 0, Math.PI * 2);
+    context.ellipse(-facing * 20, pose === 'peck' ? -10 : -6, 10, 6, facing * (pose === 'peck' ? -0.9 : -0.6), 0, Math.PI * 2);
     context.fill();
     context.strokeStyle = 'rgba(60,30,10,0.6)';
     context.stroke();
-    // Head.
+    if (pose === 'flap') {
+      // One wing raised high above the back, a second wing half-raised.
+      context.fillStyle = bodyColour;
+      context.beginPath();
+      context.ellipse(-facing * 2, -24, 16, 7, -facing * 0.9, 0, Math.PI * 2);
+      context.fill();
+      context.strokeStyle = 'rgba(60,30,10,0.6)';
+      context.stroke();
+      context.fillStyle = bodyColour;
+      context.beginPath();
+      context.ellipse(facing * 8, -18, 12, 6, -facing * 0.5, 0, Math.PI * 2);
+      context.fill();
+      context.stroke();
+    }
+    // Head: up when standing/flapping, down at the soil when pecking.
+    const headX = facing * (pose === 'peck' ? 15 : 16);
+    const headY = pose === 'peck' ? 0 : (pose === 'flap' ? -14 : -12);
     context.fillStyle = bodyColour;
     context.beginPath();
-    context.arc(x + facing * 16, y - 12, 9, 0, Math.PI * 2);
+    context.arc(headX, headY, 9, 0, Math.PI * 2);
     context.fill();
+    context.strokeStyle = 'rgba(60,30,10,0.6)';
     context.stroke();
-    // Red comb + beak + eye.
+    // Red comb + beak + eye. The pecking beak points down at the soil.
     context.fillStyle = '#d8322a';
     context.beginPath();
-    context.arc(x + facing * 16, y - 21, 4, 0, Math.PI * 2);
+    context.arc(headX, headY - 9, 4, 0, Math.PI * 2);
     context.fill();
     context.fillStyle = '#e8a83c';
     context.beginPath();
-    context.moveTo(x + facing * 24, y - 13);
-    context.lineTo(x + facing * 32, y - 10);
-    context.lineTo(x + facing * 24, y - 8);
+    if (pose === 'peck') {
+      context.moveTo(headX + facing * 8, headY - 1);
+      context.lineTo(headX + facing * 13, headY + 7);
+      context.lineTo(headX + facing * 6, headY + 6);
+    } else {
+      context.moveTo(headX + facing * 8, headY - 1);
+      context.lineTo(headX + facing * 16, headY + 2);
+      context.lineTo(headX + facing * 8, headY + 4);
+    }
     context.closePath();
     context.fill();
     context.fillStyle = '#1e1410';
     context.beginPath();
-    context.arc(x + facing * 19, y - 13, 2, 0, Math.PI * 2);
+    context.arc(headX + facing * 3, headY - 1, 2, 0, Math.PI * 2);
     context.fill();
+    context.restore();
   }
 
   /** One egg in the nest: a cream oval with a darker outline. */
@@ -1077,7 +1201,12 @@ function drawWiltedCrop(crop, stage, cx, cy, sway) {
    * with a roof and a "KANDANG AYAM" sign, a fenced run with 3 hens, and a
    * straw nest holding exactly the eggs waiting in the nest
    * (farm.state.eggsInCoop, 0–3) — the drawing and the rule read the same
-   * number, so what the screenshot shows is what the player can collect.
+   * number, so what the screenshot shows is what the player can collect,
+   * and the HUD's "Telur" counts the same eggs. v2.1 (Claude): the hens
+   * are 1.3x, spaced out, in 3 different poses (standing, pecking,
+   * flapping), all 3 eggs sit side by side in the straw nest in the run
+   * (never hidden in the doorway), and a label above the nest reads
+   * "N × 15 koin" — the eggs' value, 15 coins each.
    */
   function drawCoop(farm) {
     const s = farm.state;
@@ -1088,7 +1217,7 @@ function drawWiltedCrop(crop, stage, cx, cy, sway) {
     // Run fence (behind the hens).
     context.strokeStyle = '#8a5a2b';
     context.lineWidth = 3;
-    for (let x = 668; x <= 868; x += 40) {
+    for (let x = 668; x <= 888; x += 40) {
       context.beginPath();
       context.moveTo(x, 512);
       context.lineTo(x, 560);
@@ -1096,15 +1225,34 @@ function drawWiltedCrop(crop, stage, cx, cy, sway) {
     }
     context.beginPath();
     context.moveTo(664, 520);
-    context.lineTo(872, 520);
+    context.lineTo(900, 520);
     context.moveTo(664, 544);
-    context.lineTo(872, 544);
+    context.lineTo(900, 544);
     context.stroke();
-    // Straw nest in the run, left of the hens.
+    // Straw nest in the run, left of the hens — big enough for 3 eggs side
+    // by side, all visible at once.
     context.fillStyle = '#d8b25e';
     context.beginPath();
-    context.ellipse(700, 552, 26, 8, 0, 0, Math.PI * 2);
+    context.ellipse(696, 552, 26, 8, 0, 0, Math.PI * 2);
     context.fill();
+    const nestSpots = [[680, 548], [695, 550], [710, 548]];
+    for (let i = 0; i < s.eggsInCoop && i < nestSpots.length; i += 1) {
+      drawEgg(nestSpots[i][0], nestSpots[i][1]);
+    }
+    // Label above the nest: the waiting eggs' value, "N × 15 koin".
+    if (s.eggsInCoop > 0) {
+      const eggLabel = `${s.eggsInCoop} × 15 koin`;
+      context.font = `bold 20px ${FONT}`;
+      const labelWidth = context.measureText(eggLabel).width + 20;
+      const labelX = 752 - labelWidth / 2;
+      context.fillStyle = '#fff3d6';
+      roundRect(context, labelX, 479, labelWidth, 26, 8);
+      context.fill();
+      context.strokeStyle = '#c9a86a';
+      context.lineWidth = 2;
+      context.stroke();
+      text(eggLabel, 752, 498, 20, '#3a2410', 'center', 'bold');
+    }
     // House walls + roof.
     context.fillStyle = '#8a5a2b';
     context.fillRect(houseX, houseY, houseW, houseH);
@@ -1117,13 +1265,9 @@ function drawWiltedCrop(crop, stage, cx, cy, sway) {
     context.lineTo(houseX + houseW + 10, houseY);
     context.closePath();
     context.fill();
-    // Door opening (dark) with the nest eggs visible inside it.
+    // Door opening (dark).
     context.fillStyle = '#3a2410';
     context.fillRect(houseX + 64, houseY + 22, 52, 44);
-    const nestSpots = [[700, 546], [596, 552], [612, 554]];
-    for (let i = 0; i < s.eggsInCoop && i < nestSpots.length; i += 1) {
-      drawEgg(nestSpots[i][0], nestSpots[i][1]);
-    }
     // Wooden sign with the coop's name, nailed across the wall top.
     context.fillStyle = '#fff3d6';
     roundRect(context, houseX + 12, houseY + 2, houseW - 24, 26, 6);
@@ -1132,10 +1276,11 @@ function drawWiltedCrop(crop, stage, cx, cy, sway) {
     context.lineWidth = 2;
     context.stroke();
     text('KANDANG AYAM', houseX + houseW / 2, houseY + 21, 20, '#3a2410', 'center', 'bold');
-    // 3 hens in the run: white, brown, reddish — big enough to read at 768 px.
-    drawChicken(752, 538, '#f7f2e6', 1);
-    drawChicken(806, 540, '#a06832', -1);
-    drawChicken(852, 538, '#c65a35', 1);
+    // 3 hens in the run, 1.3x and spaced out, each in her own pose: white
+    // standing, brown pecking at the soil, red flapping a wing.
+    drawChicken(746, 538, '#f7f2e6', 1, 'stand');
+    drawChicken(806, 540, '#a06832', -1, 'peck');
+    drawChicken(856, 538, '#c65a35', 1, 'flap');
   }
 
   /** Water pouring DOWN from the watering can's mouth onto the plant (B4):

@@ -19,9 +19,11 @@ sebelum empat musim berganti untuk membayar sewa lahan musim kemarau.
   yang cocok dengan musimnya tumbuh 2× lebih cepat; tanaman yang tidak disiram
   di Kemarau menjadi **layu** (daun terkulai, buah tetap menempel di tangkai)
   dan tumbuh setengah — disiram, ia pulih.
-- **Kandang ayam** di bawah lahan: 3 ayam bertelur 2 butir tiap pagi. Klik
-  kandang untuk mengambil telur satu per satu (hitungan "Telur" di HUD), lalu jual dengan
-  tombol **J** bersama panen — telur 15 koin per butir.
+- **Kandang ayam** di bawah lahan: 3 ayam bertelur 2 butir tiap pagi. Hitungan
+  "Telur" di HUD adalah telur yang menunggu di sarang — sama dengan yang
+  tergambar di sarang (label "N × 15 koin"). Klik kandang untuk mengambil
+  telur satu per satu, lalu jual dengan tombol **J** bersama panen — telur
+  15 koin per butir.
 - Target: **900 koin** di akhir hari ke-12. Beli upgrade di toko: Buka Lahan
   (+3 petak), Cangkul Baja (kerja 2× lebih cepat), Benih Cabai.
 - Tanaman terbaca dari bentuknya: kangkung matang rumpun daun tinggi, tomat
